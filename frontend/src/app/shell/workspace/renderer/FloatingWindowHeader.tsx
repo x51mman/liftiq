@@ -64,89 +64,157 @@ export function FloatingWindowHeader({
 
     return (
         <div
-            className={`
-            absolute
-            inset-x-0
-            top-0
-            z-50
-            flex
-            h-8
-            items-center
-            justify-between
-            border-b
-            border-cyan-400/20
-            bg-slate-950/90
-            px-3
-            backdrop-blur-md
-            transition-opacity
-            duration-200
-            ${isVisible
-                    ? "pointer-events-auto opacity-100"
-                    : "pointer-events-none opacity-0"
-                }
-        `}
+            className={[
+                "absolute",
+                "inset-x-3",
+                "top-2",
+                "z-50",
+                "flex",
+                "h-11",
+                "items-center",
+                "justify-between",
+                "rounded-xl",
+                "border",
+                "border-slate-500/40",
+                "bg-gradient-to-b",
+                "from-slate-700/95",
+                "via-slate-900/98",
+                "to-slate-950",
+                "px-3",
+                "backdrop-blur-xl",
+                "shadow-[0_12px_30px_rgba(0,0,0,0.65),0_4px_10px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-1px_0_rgba(0,0,0,0.8)]",
+                "transition-[opacity,transform,border-color,box-shadow]",
+                "duration-200",
+                "ease-out",
+                isVisible
+                    ? "translate-y-0 scale-100 opacity-100 border-cyan-400/30 shadow-[0_12px_30px_rgba(0,0,0,0.65),0_0_18px_rgba(34,211,238,0.10),inset_0_1px_0_rgba(255,255,255,0.14)] pointer-events-auto"
+                    : "-translate-y-2 scale-[0.98] opacity-0 pointer-events-none",
+            ].join(" ")}
             onPointerDown={onPointerDown}
             onPointerEnter={handlePointerEnter}
             onPointerLeave={handlePointerLeave}
         >
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-                <span
-                    className="
-                    h-1.5
-                    w-1.5
-                    shrink-0
-                    rounded-full
-                    bg-cyan-400
-                    shadow-[0_0_8px_rgba(34,211,238,0.8)]
+            {/* Finom felső fényvisszaverődés */}
+            <div
+                className="
+                    pointer-events-none
+                    absolute
+                    inset-x-4
+                    top-0
+                    h-px
+                    bg-gradient-to-r
+                    from-transparent
+                    via-cyan-100/40
+                    to-transparent
                 "
-                />
+            />
 
-                <span
+            {/* Bal oldali azonosító */}
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+                <div
                     className="
-                    select-none
-                    truncate
-                    text-[10px]
-                    font-medium
-                    uppercase
-                    tracking-[0.18em]
-                    text-cyan-100/80
-                "
+                        relative
+                        flex
+                        h-6
+                        w-6
+                        shrink-0
+                        items-center
+                        justify-center
+                        rounded-md
+                        border
+                        border-cyan-400/30
+                        bg-slate-950
+                        shadow-[inset_0_1px_3px_rgba(0,0,0,0.9),0_0_8px_rgba(34,211,238,0.12)]
+                    "
                 >
-                    {isSimpleWindow
-                        ? "Floating Panel"
-                        : "Floating Workspace"}
-                </span>
+                    <span
+                        className="
+                            h-1.5
+                            w-1.5
+                            rounded-full
+                            bg-cyan-400
+                            shadow-[0_0_8px_rgba(34,211,238,0.9)]
+                        "
+                    />
+                </div>
+
+                <div className="flex min-w-0 flex-col justify-center">
+                    <span
+                        className="
+                            select-none
+                            truncate
+                            text-[10px]
+                            font-semibold
+                            uppercase
+                            tracking-[0.2em]
+                            text-slate-100/90
+                        "
+                    >
+                        {isSimpleWindow
+                            ? "Floating Panel"
+                            : "Floating Workspace"}
+                    </span>
+
+                    <span
+                        className="
+                            select-none
+                            text-[8px]
+                            font-medium
+                            uppercase
+                            tracking-[0.16em]
+                            text-cyan-400/50
+                        "
+                    >
+                        LiftIQ Workspace
+                    </span>
+                </div>
             </div>
 
-            <button
-                type="button"
-                aria-label="Close floating window"
-                title="Close window"
-                className="
-                ml-3
-                flex
-                h-5
-                w-5
-                shrink-0
-                items-center
-                justify-center
-                rounded
-                text-slate-400
-                transition-colors
-                hover:bg-red-500/20
-                hover:text-red-300
-            "
-                onPointerDown={(event) => {
-                    event.stopPropagation();
-                }}
-                onClick={(event) => {
-                    event.stopPropagation();
-                    onClose();
-                }}
-            >
-                ×
-            </button>
+            {/* Jobb oldali vezérlőgombok */}
+            <div className="flex items-center gap-1.5">
+                <button
+                    type="button"
+                    aria-label="Close floating window"
+                    title="Close window"
+                    className="
+                        group
+                        flex
+                        h-8
+                        w-8
+                        shrink-0
+                        items-center
+                        justify-center
+                        rounded-lg
+                        border
+                        border-slate-500/40
+                        bg-gradient-to-b
+                        from-slate-600/80
+                        to-slate-900
+                        text-slate-300
+                        shadow-[0_3px_5px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.12),inset_0_-1px_0_rgba(0,0,0,0.7)]
+                        transition-all
+                        duration-150
+                        hover:border-red-400/50
+                        hover:from-red-500/30
+                        hover:to-red-950/80
+                        hover:text-red-200
+                        hover:shadow-[0_0_12px_rgba(239,68,68,0.18),inset_0_1px_0_rgba(255,255,255,0.12)]
+                        active:translate-y-px
+                        active:shadow-[inset_0_2px_5px_rgba(0,0,0,0.7)]
+                    "
+                    onPointerDown={(event) => {
+                        event.stopPropagation();
+                    }}
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        onClose();
+                    }}
+                >
+                    <span className="text-lg leading-none transition-transform duration-150 group-hover:scale-110">
+                        ×
+                    </span>
+                </button>
+            </div>
         </div>
     );
-
 }

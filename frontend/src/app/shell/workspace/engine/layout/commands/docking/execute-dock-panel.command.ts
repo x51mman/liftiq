@@ -14,6 +14,7 @@ import {
 
 type Result = {
     layout: WorkspaceLayout;
+    windowId: string | null;
 };
 
 export function executeDockPanelCommand(
@@ -32,7 +33,10 @@ export function executeDockPanelCommand(
     );
 
     if (!sourceWindow) {
-        return { layout };
+        return {
+            layout,
+            windowId: null,
+        };
     }
 
     /*
@@ -47,21 +51,24 @@ export function executeDockPanelCommand(
     );
 
     if (!targetWindow) {
-        return { layout };
+        return {
+            layout,
+            windowId: null,
+        };
     }
 
     /*
-     * 3. Egy ablakot nem dockolunk saját
-     *    magába. Ez az önmagába történő
-     *    dockolást és tabolást is tiltja.
+     * 3. Egy ablakot nem dockolunk saját magába.
      */
     if (sourceWindow.id === targetWindow.id) {
-        return { layout };
+        return {
+            layout,
+            windowId: null,
+        };
     }
 
     /*
-     * 4. A meglévő beillesztési logika
-     *    változatlanul a célablak rootján fut.
+     * 4. Beillesztjük a panelt a célablakba.
      */
     const nextTargetRoot = dockPanelIntoContainer(
         targetWindow.root,
@@ -71,12 +78,7 @@ export function executeDockPanelCommand(
     );
 
     /*
-     * 5. Sikertelen beillesztés esetén
-     *    mindkét ablak változatlan marad.
-     *
-     * A célpanel konténerének megléte önmagában
-     * még nem garantálja, hogy a művelet sikerült,
-     * ezért a visszaadott fát is ellenőrizzük.
+     * 5. Ellenőrizzük a művelet sikerességét.
      */
     const sourceStillPresent =
         findPanelContainerLocation(
@@ -91,7 +93,10 @@ export function executeDockPanelCommand(
         ) !== null;
 
     if (!sourceStillPresent || !targetStillPresent) {
-        return { layout };
+        return {
+            layout,
+            windowId: null,
+        };
     }
 
     /*
@@ -116,5 +121,6 @@ export function executeDockPanelCommand(
                         : window,
                 ),
         },
+        windowId: targetWindow.id,
     };
 }

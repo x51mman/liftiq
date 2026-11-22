@@ -37,19 +37,10 @@ export interface WorkspaceState {
     draggingPanel: PanelDragState | null;
 }
 
-export type PanelState =
-    | "open"
-    | "hidden"
-    | "floating"
-    | "minimized"
-    | "visible"
-    | "closed";
-
 export interface WorkspacePanel {
     id: PanelId;
     workspaceId: WorkspaceId;
     title: string;
-    state: PanelState;
 }
 
 export type WorkspaceRestorePayload = {

@@ -23,8 +23,6 @@ export const panelDefinitions:
 
         component: panelComponents["dashboard-main"],
 
-        defaultState: "open",
-
         closable: false,
 
         pinnable: true,
@@ -43,8 +41,6 @@ export const panelDefinitions:
         icon: LayersMinus,
 
         component: panelComponents["users-main"],
-
-        defaultState: "hidden",
 
         closable: true,
 
@@ -65,8 +61,6 @@ export const panelDefinitions:
 
         component: panelComponents["elevators-main"],
 
-        defaultState: "hidden",
-
         closable: true,
 
         pinnable: true,
@@ -85,8 +79,6 @@ export const panelDefinitions:
         icon: LayersMinus,
 
         component: panelComponents["audit-main"],
-
-        defaultState: "hidden",
 
         closable: true,
 
@@ -107,8 +99,6 @@ export const panelDefinitions:
 
         component: panelComponents["service-main"],
 
-        defaultState: "hidden",
-
         closable: true,
 
         pinnable: true,
@@ -128,8 +118,6 @@ export const panelDefinitions:
 
         component: panelComponents["settings-main"],
 
-        defaultState: "hidden",
-
         closable: true,
 
         pinnable: true,
@@ -148,8 +136,6 @@ export const panelDefinitions:
         icon: Activity,
 
         component: panelComponents["monitoring-main"],
-
-        defaultState: "visible",
 
         closable: true,
 

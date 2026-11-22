@@ -23,9 +23,6 @@ export function createWorkspacePanel(
 
         title:
             metadata.title,
-
-        state:
-            metadata.defaultState,
     };
 
 }

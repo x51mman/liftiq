@@ -20,10 +20,12 @@ import {
 
 type Props = {
     node: PanelNode;
+    canUndock: boolean;
 };
 
 export function PanelRenderer({
     node,
+    canUndock,
 }: Props) {
 
     const definition =
@@ -73,10 +75,10 @@ export function PanelRenderer({
             <PanelFrame
                 panelId={node.panelId}
 
-                onUndock={() =>
-                    undockPanel(
-                        node.panelId,
-                    )
+                onUndock={
+                    canUndock
+                        ? () => undockPanel(node.panelId)
+                        : undefined
                 }
 
                 onClose={() =>

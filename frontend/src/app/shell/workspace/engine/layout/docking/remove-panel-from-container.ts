@@ -18,7 +18,14 @@ import {
 export function removePanelFromContainer(
     layout: LayoutNode,
     panelId: PanelId,
-): LayoutNode {
+): LayoutNode | null {
+
+    if (
+        layout.type === "panel" &&
+        layout.panelId === panelId
+    ) {
+        return null;
+    }
 
     const location =
         findPanelContainerLocation(
@@ -30,12 +37,9 @@ export function removePanelFromContainer(
         return layout;
     }
 
-    let nextLayout =
-        layout;
+    let nextLayout = layout;
 
-    switch (
-    location.container.type
-    ) {
+    switch (location.container.type) {
 
         case "panel":
 

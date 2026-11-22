@@ -14,7 +14,6 @@ export function useActiveWorkspacePanels() {
 
     return panels.filter(
         (panel) =>
-            panel.workspaceId === activeWorkspaceId &&
-            panel.state,
+            panel.workspaceId === activeWorkspaceId,
     );
 }

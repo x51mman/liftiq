@@ -17,10 +17,9 @@ import {
 
 type Result = Pick<
     WorkspaceState,
-    "panels" |
     "activePanelId" |
+    "activeWindowId" |
     "layout"
-
 >;
 
 export function executeClosePanelCommand(
@@ -28,9 +27,9 @@ export function executeClosePanelCommand(
     panelId: PanelId,
 ): Result {
     /*
-    * Megkeressük azt a floating ablakot,
-    * amelynek layoutfájában a panel található.
-    */
+     * Megkeressük azt a floating ablakot,
+     * amelynek layoutfájában a panel található.
+     */
     const sourceWindow = state.layout.floating.find(
         window =>
             findPanelContainerLocation(
@@ -39,100 +38,35 @@ export function executeClosePanelCommand(
             ) !== null,
     );
 
-    const isFloating = sourceWindow !== undefined;
-
     /*
-     * Ha a panel nem található floating ablakban,
-     * ellenőrizzük a panel registry állapotát.
-     */
-    const isDocked =
-        !isFloating &&
-        state.panels.some(
-            panel =>
-                panel.id === panelId &&
-                panel.state !== "closed",
-        );
-
-    /*
-     * Ha a panel nincs használatban,
+     * Ha a panel nincs a layoutban,
      * nincs mit bezárni.
      */
-    if (!isFloating && !isDocked) {
+    if (!sourceWindow) {
         return {
-            panels: state.panels,
             activePanelId: state.activePanelId,
+            activeWindowId: state.activeWindowId,
             layout: state.layout,
         };
     }
 
     /*
-     * A következő fókuszjelöltet a bezárás előtt
-     * keressük meg.
+     * Eltávolítjuk a panelt az ablak layoutfájából.
+     *
+     * Ha az eredmény null, az ablak üres lett,
+     * ezért magát az ablakot is eltávolítjuk.
      */
-    const focusCandidate = findFocusCandidate(
-        state.layout,
+    const nextRoot = removePanelFromContainer(
+        sourceWindow.root,
         panelId,
     );
 
-    /*
-     * A panel registry állapotának frissítése.
-     */
-    const panels = state.panels.map(
-        panel =>
-            panel.id === panelId
-                ? {
-                    ...panel,
-                    state: "closed" as const,
-                }
-                : panel,
-    );
-
-    /*
-     * A megfelelő floating ablak layoutfájából
-     * eltávolítjuk a panelt.
-     *
-     * Ha az ablak csak ezt a panelt tartalmazza,
-     * magát az ablakot is eltávolítjuk.
-     */
-    let floating = state.layout.floating;
-
-    if (sourceWindow) {
-        const nextRoot = removePanelFromContainer(
-            sourceWindow.root,
-            panelId,
-        );
-
-        const remainingFloating =
-            findPanelContainerLocation(
-                nextRoot,
-                panelId,
-            ) !== null;
-
-        if (remainingFloating) {
-            /*
-             * Ha a panel valamilyen okból nem került ki
-             * a fából, nem módosítjuk a layoutot.
-             */
-            return {
-                panels: state.panels,
-                activePanelId: state.activePanelId,
-                layout: state.layout,
-            };
-        }
-
-        /*
-         * Ha az eredeti gyökér egy önálló panel volt,
-         * az egész ablak megszűnik.
-         *
-         * Összetett ablak esetén megtartjuk az ablakot,
-         * és frissítjük a gyökerét.
-         */
-        if (sourceWindow.root.type === "panel") {
-            floating = floating.filter(
+    const floating =
+        nextRoot === null
+            ? state.layout.floating.filter(
                 window => window.id !== sourceWindow.id,
-            );
-        } else {
-            floating = floating.map(
+            )
+            : state.layout.floating.map(
                 window =>
                     window.id === sourceWindow.id
                         ? {
@@ -141,21 +75,58 @@ export function executeClosePanelCommand(
                         }
                         : window,
             );
-        }
-    }
 
     /*
-     * Ha a bezárt panel volt aktív,
-     * a következő jelölt kapja meg a fókuszt.
+     * Ha az aktív panelt zártuk be,
+     * megkeressük a következő fókuszjelöltet.
+     *
+     * Egyébként az aktív panel változatlan marad.
      */
     const activePanelId =
         state.activePanelId === panelId
-            ? focusCandidate
+            ? findFocusCandidate(
+                state.layout,
+                panelId,
+            )
             : state.activePanelId;
 
+    /*
+     * Ha nem az aktív ablakból zártunk be,
+     * vagy az aktív ablakban még maradt panel,
+     * az aktív ablak változatlan marad.
+     */
+    let activeWindowId = state.activeWindowId;
+
+    /*
+     * Ha az aktív ablak utolsó paneljét zártuk be,
+     * kiválasztjuk a legmagasabb zIndex-ű megmaradt ablakot.
+     */
+    if (
+        state.activeWindowId === sourceWindow.id &&
+        nextRoot === null
+    ) {
+        const nextActiveWindow = floating.reduce<
+            (typeof floating)[number] | null
+        >(
+            (highest, window) => {
+                if (
+                    !highest ||
+                    window.zIndex > highest.zIndex
+                ) {
+                    return window;
+                }
+
+                return highest;
+            },
+            null,
+        );
+
+        activeWindowId = nextActiveWindow?.id ?? null;
+    }
+
     return {
-        panels,
         activePanelId,
+        activeWindowId,
         layout: {
             ...state.layout,
             floating,

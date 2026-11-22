@@ -90,6 +90,8 @@ export function FloatingWindow({ node }: Props) {
 
     const isSimpleWindow = simplePanelId !== null;
 
+    const canUndock = !isSimpleWindow;
+
     const [isHeaderVisible, setIsHeaderVisible] = useState(false);
 
     const headerHideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
@@ -496,8 +498,11 @@ export function FloatingWindow({ node }: Props) {
             onPointerLeave={handleWindowPointerLeave}
         >
 
-            <div className="h-full w-full">
-                <LayoutRenderer node={node.root} />
+            <div className="h-full w-full p-2">
+                <LayoutRenderer
+                    node={node.root}
+                    canUndock={canUndock}
+                />
             </div>
 
             {/*

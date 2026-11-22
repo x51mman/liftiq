@@ -16,8 +16,7 @@ import { createDefaultPanels } from "../model/factories/default-panels";
 import { findNodeLocation, findPanelContainerLocation, } from "@tree";
 
 import {
-    executeTabPanelCommand, executeActiveTabCommand,
-    executeClosePanelCommand, executeTogglePanelCommand,
+    executeTabPanelCommand, executeActiveTabCommand, executeClosePanelCommand,
     resizeSplitCommand, splitPanelCommand, executeAddPanelCommand,
     executeRestoreWorkspaceCommand, executeMoveFloatingWindowCommand,
     executeResizeFloatingWindowCommand, executeCloseFloatingWindowCommand,
@@ -42,10 +41,6 @@ interface WorkspaceStore
     ): void;
 
     closePanel(
-        id: PanelId,
-    ): void;
-
-    togglePanel(
         id: PanelId,
     ): void;
 
@@ -164,20 +159,29 @@ export const useWorkspaceStore =
                 ),
             ),
 
-        openPanel: (
-            panelId,
-        ) =>
+        openPanel: (panelId) =>
             set((state) => {
+                const result = executeOpenPanelCommand(
+                    state.layout,
+                    panelId,
+                );
 
-                const result =
-                    executeOpenPanelCommand(
-                        state.layout,
-                        panelId,
-                    );
+                if (result.windowId === null) {
+                    return {
+                        layout: result.layout,
+                        activePanelId: panelId,
+                    };
+                }
+
+                const activation = executeBringFloatingWindowToFrontCommand(
+                    result.layout,
+                    result.windowId,
+                );
 
                 return {
-                    layout: result.layout,
+                    layout: activation.layout,
                     activePanelId: panelId,
+                    activeWindowId: result.windowId,
                 };
             }),
 
@@ -186,16 +190,6 @@ export const useWorkspaceStore =
         ) =>
             set((state) =>
                 executeClosePanelCommand(
-                    state,
-                    panelId,
-                ),
-            ),
-
-        togglePanel: (
-            panelId,
-        ) =>
-            set((state) =>
-                executeTogglePanelCommand(
                     state,
                     panelId,
                 ),
@@ -264,20 +258,29 @@ export const useWorkspaceStore =
                 };
             }),
 
-        closeFloatingWindow: (
-            nodeId,
-        ) =>
+        closeFloatingWindow: (nodeId) =>
             set((state) => {
+                const result = executeCloseFloatingWindowCommand(state.layout, nodeId);
 
-                const result =
-                    executeCloseFloatingWindowCommand(
-                        state.layout,
-                        nodeId,
-                    );
+                // Ha nem az aktívat zártuk be, nem kell semmit csinálni
+                if (state.activeWindowId !== nodeId) {
+                    return { layout: result.layout, activeWindowId: state.activeWindowId };
+                }
+
+                // Különben: a megmaradtak közül a legmagasabb zIndex-ű lesz az aktív
+                const nextActive = result.layout.floating.reduce<
+                    (typeof result.layout.floating)[number] | null
+                >((highest, window) => {
+                    if (!highest || window.zIndex > highest.zIndex) {
+                        return window;
+                    }
+
+                    return highest;
+                }, null);
 
                 return {
-                    layout:
-                        result.layout,
+                    layout: result.layout,
+                    activeWindowId: nextActive?.id ?? null,
                 };
             }),
 
@@ -405,35 +408,54 @@ export const useWorkspaceStore =
             position,
         ) =>
             set((state) => {
+                const result = executeDockPanelCommand(
+                    state.layout,
+                    sourcePanelId,
+                    targetPanelId,
+                    position,
+                );
 
-                const result =
-                    executeDockPanelCommand(
-                        state.layout,
-                        sourcePanelId,
-                        targetPanelId,
-                        position,
+                if (result.windowId === null) {
+                    return {
+                        layout: result.layout,
+                    };
+                }
+
+                const activation =
+                    executeBringFloatingWindowToFrontCommand(
+                        result.layout,
+                        result.windowId,
                     );
 
                 return {
-                    layout:
-                        result.layout,
+                    layout: activation.layout,
+                    activeWindowId: result.windowId,
+                    activePanelId: sourcePanelId,
                 };
             }),
 
-        undockPanel: (
-            panelId,
-        ) =>
+        undockPanel: (panelId) =>
             set((state) => {
+                const result = executeUndockPanelCommand(
+                    state.layout,
+                    panelId,
+                );
 
-                const result =
-                    executeUndockPanelCommand(
-                        state.layout,
-                        panelId,
+                if (result.windowId === null) {
+                    return {
+                        layout: result.layout,
+                    };
+                }
+
+                const activation =
+                    executeBringFloatingWindowToFrontCommand(
+                        result.layout,
+                        result.windowId,
                     );
 
                 return {
-                    layout:
-                        result.layout,
+                    layout: activation.layout,
+                    activeWindowId: result.windowId,
                 };
             }),
 

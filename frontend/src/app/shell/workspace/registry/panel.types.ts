@@ -4,7 +4,6 @@ import type { LucideIcon } from "lucide-react";
 import type {
     PanelId,
     WorkspaceId,
-    PanelState,
 } from "../model/workspace.types";
 
 export interface PanelMetadata {
@@ -13,8 +12,6 @@ export interface PanelMetadata {
     title: string;
 
     icon: LucideIcon;
-
-    defaultState: PanelState;
 
     closable: boolean;
 

@@ -13,16 +13,19 @@ import { TabsRenderer }
 
 type Props = {
     node: LayoutNode;
+    canUndock: boolean;
 };
 
 export function LayoutRenderer({
     node,
+    canUndock,
 }: Props) {
     switch (node.type) {
         case "panel":
             return (
                 <PanelRenderer
                     node={node}
+                    canUndock={canUndock}
                 />
             );
 
@@ -30,6 +33,7 @@ export function LayoutRenderer({
             return (
                 <SplitRenderer
                     node={node}
+                    canUndock={canUndock}
                 />
             );
 

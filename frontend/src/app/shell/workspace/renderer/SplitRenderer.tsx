@@ -20,10 +20,12 @@ import {
 
 type Props = {
     node: SplitNode;
+    canUndock: boolean;
 };
 
 export function SplitRenderer({
     node,
+    canUndock,
 }: Props) {
 
     const isHorizontal =
@@ -98,9 +100,8 @@ export function SplitRenderer({
                         >
 
                             <LayoutRenderer
-                                node={
-                                    child
-                                }
+                                node={child}
+                                canUndock={canUndock}
                             />
 
                         </div>

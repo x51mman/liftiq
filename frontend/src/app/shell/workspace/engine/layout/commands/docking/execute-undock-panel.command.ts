@@ -18,6 +18,7 @@ import {
 
 type Result = {
     layout: WorkspaceLayout;
+    windowId: string | null;
 };
 
 export function executeUndockPanelCommand(
@@ -37,7 +38,10 @@ export function executeUndockPanelCommand(
     );
 
     if (!sourceWindow) {
-        return { layout };
+        return {
+            layout,
+            windowId: null,
+        };
     }
 
     /*
@@ -45,7 +49,10 @@ export function executeUndockPanelCommand(
      *    panelt kiemelni.
      */
     if (sourceWindow.root.type === "panel") {
-        return { layout };
+        return {
+            layout,
+            windowId: null,
+        };
     }
 
     /*
@@ -58,25 +65,18 @@ export function executeUndockPanelCommand(
     );
 
     /*
-     * 4. Ellenőrizzük, hogy az eltávolítás
-     *    után maradt-e érvényes elrendezés.
-     *
-     * A removePanelFromContainer a meglévő
-     * tree-segéd, ezért ellenőrizzük, hogy
-     * a kiemelt panel valóban kikerült-e.
+     * Összetett ablakból történő undockolásnál
+     * az eredeti ablaknak meg kell maradnia.
      */
-    const panelStillPresent =
-        findPanelContainerLocation(
-            nextRoot,
-            panelId,
-        ) !== null;
-
-    if (panelStillPresent) {
-        return { layout };
+    if (nextRoot === null) {
+        return {
+            layout,
+            windowId: null,
+        };
     }
 
     /*
-     * 5. Az új ablak a legmagasabb
+     * 4. Az új ablak a legmagasabb
      *    z-index fölé kerül.
      */
     const nextZIndex = getNextFloatingZIndex(
@@ -89,23 +89,36 @@ export function executeUndockPanelCommand(
     );
 
     /*
-     * 6. Frissítjük az eredeti ablakot,
-     *    és hozzáadjuk az új lebegő ablakot.
+     * 5. Frissítjük az eredeti ablakot.
+     *
+     * Ha a kiemelés után nem maradt layout,
+     * az eredeti ablakot is eltávolítjuk.
+     */
+    const floating = nextRoot === null
+        ? layout.floating.filter(
+            window => window.id !== sourceWindow.id,
+        )
+        : layout.floating.map(
+            window =>
+                window.id === sourceWindow.id
+                    ? {
+                        ...window,
+                        root: nextRoot,
+                    }
+                    : window,
+        );
+
+    /*
+     * 6. Hozzáadjuk az új floating ablakot.
      */
     return {
         layout: {
             ...layout,
             floating: [
-                ...layout.floating.map(window =>
-                    window.id === sourceWindow.id
-                        ? {
-                            ...window,
-                            root: nextRoot,
-                        }
-                        : window,
-                ),
+                ...floating,
                 floatingWindow,
             ],
         },
+        windowId: floatingWindow.id,
     };
 }
