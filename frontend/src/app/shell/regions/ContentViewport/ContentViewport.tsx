@@ -10,9 +10,11 @@ export function ContentViewport({
     return (
         <main
             className="
+                relative
                 flex-1
-                overflow-auto
-                p-6
+                min-w-0
+                min-h-0
+                overflow-hidden
             "
         >
             {children}

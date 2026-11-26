@@ -7,6 +7,7 @@ import type {
     WorkspaceRestorePayload,
     WorkspaceLayout,
     DockPreviewPosition,
+    WorkspaceViewportSize,
 } from "../model";
 
 import type { ResizeSnapshot } from "../engine/layout/resize/resize-snapshot";
@@ -27,6 +28,12 @@ import {
 
 interface WorkspaceStore
     extends WorkspaceState {
+
+    viewportSize: WorkspaceViewportSize;
+
+    setViewportSize(
+        size: WorkspaceViewportSize,
+    ): void;
 
     setActiveWorkspace(
         id: WorkspaceId,
@@ -124,6 +131,12 @@ interface WorkspaceStore
 
 export const useWorkspaceStore =
     create<WorkspaceStore>((set) => ({
+
+        viewportSize: {
+            width: 0,
+            height: 0,
+        },
+
         activeWorkspaceId: "dashboard",
 
         activePanelId: null,
@@ -139,6 +152,20 @@ export const useWorkspaceStore =
         dockPreview: null,
 
         draggingPanel: null,
+
+        setViewportSize: (size) =>
+            set((state) => {
+                if (
+                    state.viewportSize.width === size.width &&
+                    state.viewportSize.height === size.height
+                ) {
+                    return state;
+                }
+
+                return {
+                    viewportSize: size,
+                };
+            }),
 
         setActiveWorkspace: (id) =>
             set({

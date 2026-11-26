@@ -1,7 +1,9 @@
 import { useWorkspaceStore } from "../store";
+
 import {
     FloatingRenderer,
     DockPreviewRenderer,
+    WorkspaceViewport,
 } from "../renderer";
 
 export function PanelManager() {
@@ -14,13 +16,12 @@ export function PanelManager() {
     }
 
     return (
-        <>
+        <WorkspaceViewport>
             <DockPreviewRenderer />
 
             <FloatingRenderer
                 nodes={layout.floating}
             />
-        </>
+        </WorkspaceViewport>
     );
-
 }
