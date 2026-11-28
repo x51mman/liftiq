@@ -3,13 +3,11 @@ import type {
     WorkspaceLayout,
 } from "@model";
 
-export function findFloatingNode(
+export function findFloatingWindow(
     layout: WorkspaceLayout,
-    nodeId: string,
+    windowId: string,
 ): FloatingWindowModel | undefined {
-
     return layout.floating.find(
-        node =>
-            node.id === nodeId,
+        window => window.id === windowId,
     );
 }

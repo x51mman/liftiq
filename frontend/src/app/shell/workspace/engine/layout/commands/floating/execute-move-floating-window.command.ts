@@ -3,8 +3,16 @@ import type {
 } from "@model";
 
 import {
-    updateFloatingNode,
-} from "./update-floating-node";
+    updateFloatingWindow,
+} from "./update-floating-window";
+
+import {
+    resolveFloatingWindowPlacement,
+} from "../../floating/placement";
+
+import type {
+    FloatingWindowPlacementContext,
+} from "../../floating/placement";
 
 type Result = {
     layout: WorkspaceLayout;
@@ -12,25 +20,32 @@ type Result = {
 
 export function executeMoveFloatingWindowCommand(
     layout: WorkspaceLayout,
-    nodeId: string,
+    windowId: string,
     x: number,
     y: number,
+    viewport: FloatingWindowPlacementContext["viewport"],
 ): Result {
-
     return {
+        layout: updateFloatingWindow(
+            layout,
+            windowId,
+            window => {
+                const placement = resolveFloatingWindowPlacement(
+                    {
+                        x,
+                        y,
+                        width: window.width,
+                        height: window.height,
+                    },
+                    viewport,
+                );
 
-        layout:
-
-            updateFloatingNode(
-                layout,
-                nodeId,
-                node => ({
-
-                    ...node,
-
-                    x,
-                    y,
-                }),
-            ),
+                return {
+                    ...window,
+                    x: placement.x,
+                    y: placement.y,
+                };
+            },
+        ),
     };
 }

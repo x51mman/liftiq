@@ -3,8 +3,8 @@ import type {
 } from "@model";
 
 import {
-    updateFloatingNode,
-} from "./update-floating-node";
+    updateFloatingWindow,
+} from "./update-floating-window";
 
 type Result = {
     layout: WorkspaceLayout;
@@ -21,7 +21,7 @@ export function executeResizeFloatingWindowCommand(
 
         layout:
 
-            updateFloatingNode(
+            updateFloatingWindow(
                 layout,
                 nodeId,
                 node => ({

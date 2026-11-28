@@ -3,6 +3,10 @@ import type {
     WorkspaceLayout,
 } from "@model";
 
+import type {
+    FloatingWindowPlacementContext,
+} from "../../floating/placement";
+
 import {
     createFloatingWindow,
     getNextFloatingZIndex,
@@ -13,6 +17,11 @@ import {
     replaceLayoutNode,
 } from "@tree";
 
+import {
+    calculateCenteredPlacement,
+    resolveFloatingWindowPlacement,
+} from "../../floating/placement";
+
 type Result = {
     layout: WorkspaceLayout;
     windowId: string | null;
@@ -21,6 +30,7 @@ type Result = {
 export function executeOpenPanelCommand(
     layout: WorkspaceLayout,
     panelId: PanelId,
+    viewport: FloatingWindowPlacementContext["viewport"],
 ): Result {
     /*
      * Megkeressük, hogy a panel már szerepel-e
@@ -100,9 +110,22 @@ export function executeOpenPanelCommand(
         layout.floating,
     );
 
+    // Középre igazított elhelyezés kiszámítása.
+    const proposedPlacement = calculateCenteredPlacement({
+        viewport,
+    });
+
+    // Láthatósági korlátozások alkalmazása.
+    const placement = resolveFloatingWindowPlacement(
+        proposedPlacement,
+        viewport,
+    );
+
+    // Floating window létrehozása.
     const floatingWindow = createFloatingWindow(
         panelId,
         nextZIndex,
+        placement,
     );
 
     return {

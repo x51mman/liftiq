@@ -5,26 +5,31 @@ import type {
 
 import {
     createLayoutNodeId,
-} from "../id";
+} from "../../id";
 
 import {
     createPanelNode,
 } from "@model";
 
+import type {
+    FloatingWindowPlacement,
+} from "../placement/floating-window-placement.types";
+
 export function createFloatingWindow(
     panelId: PanelId,
     zIndex: number,
+    placement: FloatingWindowPlacement,
 ): FloatingWindowModel {
     return {
         id: createLayoutNodeId(),
 
         root: createPanelNode(panelId),
 
-        x: 120,
-        y: 120,
+        x: placement.x,
+        y: placement.y,
 
-        width: 800,
-        height: 600,
+        width: placement.width,
+        height: placement.height,
 
         zIndex,
     };

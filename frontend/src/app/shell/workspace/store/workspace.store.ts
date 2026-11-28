@@ -191,6 +191,7 @@ export const useWorkspaceStore =
                 const result = executeOpenPanelCommand(
                     state.layout,
                     panelId,
+                    state.viewportSize,
                 );
 
                 if (result.windowId === null) {
@@ -249,18 +250,16 @@ export const useWorkspaceStore =
             y,
         ) =>
             set((state) => {
-
-                const result =
-                    executeMoveFloatingWindowCommand(
-                        state.layout,
-                        nodeId,
-                        x,
-                        y,
-                    );
+                const result = executeMoveFloatingWindowCommand(
+                    state.layout,
+                    nodeId,
+                    x,
+                    y,
+                    state.viewportSize,
+                );
 
                 return {
-                    layout:
-                        result.layout,
+                    layout: result.layout,
                 };
             }),
 
@@ -466,6 +465,7 @@ export const useWorkspaceStore =
                 const result = executeUndockPanelCommand(
                     state.layout,
                     panelId,
+                    state.viewportSize,
                 );
 
                 if (result.windowId === null) {

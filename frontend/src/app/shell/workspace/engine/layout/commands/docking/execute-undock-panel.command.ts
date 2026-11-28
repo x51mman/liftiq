@@ -3,6 +3,15 @@ import type {
     WorkspaceLayout,
 } from "@model";
 
+import type {
+    FloatingWindowPlacementContext,
+} from "../../floating/placement";
+
+import {
+    calculateCascadePlacement,
+    resolveFloatingWindowPlacement,
+} from "../../floating/placement";
+
 import {
     removePanelFromContainer,
 } from "../../docking";
@@ -24,6 +33,7 @@ type Result = {
 export function executeUndockPanelCommand(
     layout: WorkspaceLayout,
     panelId: PanelId,
+    viewport: FloatingWindowPlacementContext["viewport"],
 ): Result {
     /*
      * 1. Megkeressük azt az ablakot,
@@ -83,9 +93,28 @@ export function executeUndockPanelCommand(
         layout.floating,
     );
 
+    // Az eredeti ablakhoz képest +40 px eltolás.
+    const proposedPlacement = calculateCascadePlacement({
+        viewport,
+        sourceWindow: {
+            x: sourceWindow.x,
+            y: sourceWindow.y,
+            width: sourceWindow.width,
+            height: sourceWindow.height,
+        },
+    });
+
+    // A fejléc láthatóságának biztosítása.
+    const placement = resolveFloatingWindowPlacement(
+        proposedPlacement,
+        viewport,
+    );
+
+    // Az új floating ablak létrehozása.
     const floatingWindow = createFloatingWindow(
         panelId,
         nextZIndex,
+        placement,
     );
 
     /*
