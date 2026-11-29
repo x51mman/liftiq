@@ -1,11 +1,11 @@
 import type {
     FloatingWindowPlacement,
     FloatingWindowPlacementContext,
-} from "../floating-window-placement.types";
+} from "./floating-window-placement.types";
 
 import {
     FLOATING_WINDOW_CONSTRAINTS,
-} from "../constraints/floating-window-constraints";
+} from "./constraints/floating-window-constraints";
 
 export function calculateCascadePlacement(
     context: FloatingWindowPlacementContext,

@@ -7,20 +7,15 @@ import {
     FLOATING_WINDOW_CONSTRAINTS,
 } from "../placement/constraints/floating-window-constraints";
 
+import {
+    clamp,
+    getMaxMinVisibleWidth,
+    getFloatingWindowVisibilityBounds,
+} from "../placement/constraints/floating-window-visibility";
+
 import type {
     FloatingWindowResizeDirection,
 } from "./floating-window-resize.types";
-
-function clamp(
-    value: number,
-    min: number,
-    max: number,
-): number {
-    return Math.min(
-        Math.max(value, min),
-        max,
-    );
-}
 
 export function calculateFloatingWindowResize(
     start: FloatingWindowPlacement,
@@ -35,24 +30,20 @@ export function calculateFloatingWindowResize(
     } = FLOATING_WINDOW_CONSTRAINTS.resize;
 
     const {
-        minHeaderVisibleWidth,
-        headerHeight,
-        headerTopOffset,
         headerHorizontalInset,
     } = FLOATING_WINDOW_CONSTRAINTS.visibility;
 
-    const minVisibleWidth = Math.min(
-        minHeaderVisibleWidth,
-        minWidth - headerHorizontalInset * 2,
-        viewport.width,
+    const resizeWest = direction.includes("w");
+    const resizeEast = direction.includes("e");
+    const resizeNorth = direction.includes("n");
+    const resizeSouth = direction.includes("s");
+
+    const maxMinVisibleWidth = getMaxMinVisibleWidth(viewport);
+
+    const verticalBounds = getFloatingWindowVisibilityBounds(
+        start.width,
+        viewport,
     );
-
-    const minY = -headerTopOffset;
-
-    const maxY =
-        viewport.height -
-        headerTopOffset -
-        headerHeight;
 
     let {
         x,
@@ -61,40 +52,17 @@ export function calculateFloatingWindowResize(
         height,
     } = start;
 
-    const resizeWest = direction.includes("w");
-    const resizeEast = direction.includes("e");
-    const resizeNorth = direction.includes("n");
-    const resizeSouth = direction.includes("s");
-
     // --------------------------------
-    // Vízszintes méretezés
+    // 1. Vízszintes méretezés
     // --------------------------------
-
-    if (resizeWest) {
-        const right = start.x + start.width;
-
-        const maxX =
-            viewport.width -
-            minVisibleWidth -
-            headerHorizontalInset;
-
-        const allowedMinWidth = Math.max(
-            minWidth,
-            right - maxX,
-        );
-
-        width = Math.max(
-            allowedMinWidth,
-            start.width - deltaX,
-        );
-
-        x = right - width;
-    }
 
     if (resizeEast) {
+        // A bal oldal rögzített.
+        // A fejlécből legalább maxMinVisibleWidth
+        // maradjon látható.
         const allowedMinWidth = Math.max(
             minWidth,
-            minVisibleWidth +
+            maxMinVisibleWidth +
             headerHorizontalInset -
             start.x,
         );
@@ -105,20 +73,49 @@ export function calculateFloatingWindowResize(
         );
     }
 
+    if (resizeWest) {
+        // A jobb oldal rögzített.
+        const right = start.x + start.width;
+
+        const allowedMinWidth = Math.max(
+            minWidth,
+            right -
+            viewport.width +
+            maxMinVisibleWidth +
+            headerHorizontalInset,
+        );
+
+        width = Math.max(
+            allowedMinWidth,
+            start.width - deltaX,
+        );
+
+        x = right - width;
+    }
+
     // --------------------------------
-    // Függőleges méretezés
+    // 2. Függőleges méretezés
     // --------------------------------
 
+    if (resizeSouth) {
+        // A felső oldal rögzített.
+        height = Math.max(
+            minHeight,
+            start.height + deltaY,
+        );
+    }
+
     if (resizeNorth) {
+        // Az alsó oldal rögzített.
         const bottom = start.y + start.height;
 
         const allowedMinHeight = Math.max(
             minHeight,
-            bottom - maxY,
+            bottom - verticalBounds.maxY,
         );
 
         const allowedMaxHeight =
-            bottom - minY;
+            bottom - verticalBounds.minY;
 
         height = clamp(
             start.height - deltaY,
@@ -127,13 +124,6 @@ export function calculateFloatingWindowResize(
         );
 
         y = bottom - height;
-    }
-
-    if (resizeSouth) {
-        height = Math.max(
-            minHeight,
-            start.height + deltaY,
-        );
     }
 
     return {

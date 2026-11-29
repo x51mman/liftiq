@@ -23,7 +23,7 @@ import {
     executeResizeFloatingWindowCommand, executeCloseFloatingWindowCommand,
     executeBringFloatingWindowToFrontCommand, executeHideDockPreviewCommand,
     executeShowDockPreviewCommand, executeDockPanelCommand, executeUndockPanelCommand,
-    executeOpenPanelCommand, executeFocusPanelCommand,
+    executeOpenPanelCommand, executeFocusPanelCommand, executeReconcileFloatingWindowsCommand,
 } from "../engine";
 
 interface WorkspaceStore
@@ -155,6 +155,8 @@ export const useWorkspaceStore =
 
         setViewportSize: (size) =>
             set((state) => {
+                // Ha a viewport mérete nem változott,
+                // nincs szükség újabb feldolgozásra.
                 if (
                     state.viewportSize.width === size.width &&
                     state.viewportSize.height === size.height
@@ -162,8 +164,16 @@ export const useWorkspaceStore =
                     return state;
                 }
 
+                // A floating ablakok pozícióinak korrigálása
+                // az új viewport méreteihez.
+                const result = executeReconcileFloatingWindowsCommand(
+                    state.layout,
+                    size,
+                );
+
                 return {
                     viewportSize: size,
+                    layout: result.layout,
                 };
             }),
 
@@ -180,11 +190,23 @@ export const useWorkspaceStore =
         restoreWorkspace: (
             payload,
         ) =>
-            set(
-                executeRestoreWorkspaceCommand(
-                    payload,
-                ),
-            ),
+            set((state) => {
+                const restoredState =
+                    executeRestoreWorkspaceCommand(
+                        payload,
+                    );
+
+                const reconciled =
+                    executeReconcileFloatingWindowsCommand(
+                        restoredState.layout,
+                        state.viewportSize,
+                    );
+
+                return {
+                    ...restoredState,
+                    layout: reconciled.layout,
+                };
+            }),
 
         openPanel: (panelId) =>
             set((state) => {
@@ -224,8 +246,16 @@ export const useWorkspaceStore =
             ),
 
         setLayout: (layout) =>
-            set({
-                layout: layout,
+            set((state) => {
+                const result =
+                    executeReconcileFloatingWindowsCommand(
+                        layout,
+                        state.viewportSize,
+                    );
+
+                return {
+                    layout: result.layout,
+                };
             }),
 
         tabPanel: (
@@ -269,18 +299,17 @@ export const useWorkspaceStore =
             height,
         ) =>
             set((state) => {
-
                 const result =
                     executeResizeFloatingWindowCommand(
                         state.layout,
                         nodeId,
                         width,
                         height,
+                        state.viewportSize,
                     );
 
                 return {
-                    layout:
-                        result.layout,
+                    layout: result.layout,
                 };
             }),
 

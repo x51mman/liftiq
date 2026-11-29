@@ -1,7 +1,7 @@
 import type {
     FloatingWindowPlacement,
     FloatingWindowPlacementContext,
-} from "../floating-window-placement.types";
+} from "./floating-window-placement.types";
 
 export function calculateCenteredPlacement(
     context: FloatingWindowPlacementContext,
