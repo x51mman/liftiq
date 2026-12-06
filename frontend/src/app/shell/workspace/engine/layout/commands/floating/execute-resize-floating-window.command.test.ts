@@ -53,9 +53,12 @@ describe("executeResizeFloatingWindowCommand", () => {
 
         const result = executeResizeFloatingWindowCommand(
             layout,
-            "window-1",
-            600,
-            300,
+            "window-1", {
+            x: 1100,
+            y: 100,
+            width: 600,
+            height: 300,
+        },
             viewport,
         );
 
@@ -76,8 +79,12 @@ describe("executeResizeFloatingWindowCommand", () => {
         const result = executeResizeFloatingWindowCommand(
             layout,
             "window-1",
-            340,
-            300,
+            {
+                x: 1000,
+                y: 100,
+                width: 340,
+                height: 300,
+            },
             viewport,
         );
 
@@ -93,8 +100,12 @@ describe("executeResizeFloatingWindowCommand", () => {
         const result = executeResizeFloatingWindowCommand(
             layout,
             "window-1",
-            100,
-            300,
+            {
+                x: 1100,
+                y: 100,
+                width: 100,
+                height: 300,
+            },
             viewport,
         );
 
@@ -107,8 +118,12 @@ describe("executeResizeFloatingWindowCommand", () => {
         const result = executeResizeFloatingWindowCommand(
             layout,
             "window-1",
-            600,
-            100,
+            {
+                x: 1100,
+                y: 100,
+                width: 600,
+                height: 100,
+            },
             viewport,
         );
 
@@ -126,8 +141,12 @@ describe("executeResizeFloatingWindowCommand", () => {
         const result = executeResizeFloatingWindowCommand(
             layout,
             "window-1",
-            600,
-            300,
+            {
+                x: 1100,
+                y: 100,
+                width: 600,
+                height: 300,
+            },
             {
                 width: 0,
                 height: 0,
@@ -148,8 +167,12 @@ describe("executeResizeFloatingWindowCommand", () => {
         const result = executeResizeFloatingWindowCommand(
             layout,
             "missing-window",
-            600,
-            300,
+            {
+                x: 1100,
+                y: 100,
+                width: 600,
+                height: 300,
+            },
             viewport,
         );
 
@@ -167,8 +190,12 @@ describe("executeResizeFloatingWindowCommand", () => {
         const result = executeResizeFloatingWindowCommand(
             layout,
             "window-1",
-            NaN,
-            Infinity,
+            {
+                x: NaN,
+                y: Infinity,
+                width: NaN,
+                height: Infinity,
+            },
             viewport,
         );
 
@@ -180,4 +207,33 @@ describe("executeResizeFloatingWindowCommand", () => {
         expect(window.x).toBe(1100);
         expect(window.y).toBe(100);
     });
+
+    it("preserves the new X and Y when resizing from the west and north", () => {
+        const layout = createLayout(
+            300,
+            200,
+            600,
+            400,
+        );
+
+        const result = executeResizeFloatingWindowCommand(
+            layout,
+            "window-1",
+            {
+                x: 250,
+                y: 140,
+                width: 650,
+                height: 460,
+            },
+            viewport,
+        );
+
+        const window = result.layout.floating[0];
+
+        expect(window.x).toBe(250);
+        expect(window.y).toBe(140);
+        expect(window.width).toBe(650);
+        expect(window.height).toBe(460);
+    });
+
 });

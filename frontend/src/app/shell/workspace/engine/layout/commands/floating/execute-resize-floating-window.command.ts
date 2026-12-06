@@ -15,6 +15,7 @@ import {
 } from "../../floating/placement";
 
 import type {
+    FloatingWindowPlacement,
     FloatingWindowPlacementContext,
 } from "../../floating/placement";
 
@@ -25,8 +26,7 @@ type Result = {
 export function executeResizeFloatingWindowCommand(
     layout: WorkspaceLayout,
     nodeId: string,
-    width: number,
-    height: number,
+    placement: FloatingWindowPlacement,
     viewport: FloatingWindowPlacementContext["viewport"],
 ): Result {
     const {
@@ -39,45 +39,42 @@ export function executeResizeFloatingWindowCommand(
             layout,
             nodeId,
             window => {
-                // 1. Méretkorlátok
-                const safeWidth = Number.isFinite(width)
-                    ? Math.max(width, minWidth)
-                    : window.width;
+                const safePlacement: FloatingWindowPlacement = {
+                    x: Number.isFinite(placement.x)
+                        ? placement.x
+                        : window.x,
 
-                const safeHeight = Number.isFinite(height)
-                    ? Math.max(height, minHeight)
-                    : window.height;
+                    y: Number.isFinite(placement.y)
+                        ? placement.y
+                        : window.y,
 
-                // 2. Ha a viewport még nem inicializálódott,
-                // csak a méretet módosítjuk.
+                    width: Number.isFinite(placement.width)
+                        ? Math.max(placement.width, minWidth)
+                        : window.width,
+
+                    height: Number.isFinite(placement.height)
+                        ? Math.max(placement.height, minHeight)
+                        : window.height,
+                };
+
                 if (
                     viewport.width <= 0 ||
                     viewport.height <= 0
                 ) {
                     return {
                         ...window,
-                        width: safeWidth,
-                        height: safeHeight,
+                        ...safePlacement,
                     };
                 }
 
-                // 3. Az új mérethez tartozó pozíció korrigálása
-                const placement = resolveFloatingWindowPlacement(
-                    {
-                        x: window.x,
-                        y: window.y,
-                        width: safeWidth,
-                        height: safeHeight,
-                    },
+                const resolved = resolveFloatingWindowPlacement(
+                    safePlacement,
                     viewport,
                 );
 
                 return {
                     ...window,
-                    x: placement.x,
-                    y: placement.y,
-                    width: placement.width,
-                    height: placement.height,
+                    ...resolved,
                 };
             },
         ),

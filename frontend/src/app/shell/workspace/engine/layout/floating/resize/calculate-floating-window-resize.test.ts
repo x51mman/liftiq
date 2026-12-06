@@ -237,6 +237,37 @@ describe("calculateFloatingWindowResize", () => {
                 height: 200,
             });
         });
+
+        it("allows height below the minimum when north resize would push the header out of view", () => {
+            // Az ablak alja 120-nál van, tehát egy 200 magas ablak
+            // y-ja már -80 lenne — a fejléc kikerülne a viewportból.
+            const topStart: FloatingWindowPlacement = {
+                x: 300,
+                y: -30,
+                width: 600,
+                height: 150,
+            };
+
+            const result = calculateFloatingWindowResize(
+                topStart,
+                "n",
+                0,
+                -500,
+                viewport,
+            );
+
+            // A láthatóság nyer a minimum magassággal szemben.
+            expect(result.height).toBeLessThan(200);
+
+            // Az alsó oldal változatlan marad.
+            expect(result.y + result.height).toBe(
+                topStart.y + topStart.height,
+            );
+
+            // A vízszintes oldalak nem változnak.
+            expect(result.x).toBe(topStart.x);
+            expect(result.width).toBe(topStart.width);
+        });
     });
 
     describe("minimum dimensions", () => {
@@ -300,4 +331,124 @@ describe("calculateFloatingWindowResize", () => {
             );
         });
     });
+
+    describe("maximum width", () => {
+        it("does not allow width above the viewport when resizing east", () => {
+            const result = calculateFloatingWindowResize(
+                start,
+                "e",
+                2000,
+                0,
+                viewport,
+            );
+
+            expect(result.width).toBe(1200);
+            expect(result.x).toBe(start.x);
+        });
+
+        it("does not allow width above the viewport when resizing west", () => {
+            const result = calculateFloatingWindowResize(
+                start,
+                "w",
+                -2000,
+                0,
+                viewport,
+            );
+
+            expect(result.width).toBe(1200);
+
+            // A jobb oldal változatlan marad.
+            expect(result.x + result.width).toBe(
+                start.x + start.width,
+            );
+        });
+    });
+
+    describe("maximum height", () => {
+        it("does not allow height above the viewport when resizing south", () => {
+            const result = calculateFloatingWindowResize(
+                start,
+                "s",
+                0,
+                2000,
+                viewport,
+            );
+
+            expect(result.height).toBe(800);
+            expect(result.y).toBe(start.y);
+        });
+
+        it("does not allow height above the viewport when resizing north", () => {
+            const bottomEdgeStart: FloatingWindowPlacement = {
+                x: 300,
+                y: 400,
+                width: 600,
+                height: 400,
+            };
+
+            const result = calculateFloatingWindowResize(
+                bottomEdgeStart,
+                "n",
+                0,
+                -2000,
+                viewport,
+            );
+
+            expect(result.height).toBe(800);
+
+            // Az alsó oldal változatlan marad.
+            expect(result.y + result.height).toBe(
+                bottomEdgeStart.y + bottomEdgeStart.height,
+            );
+        });
+    });
+
+    describe("small viewport", () => {
+        it("uses viewport dimensions as both minimum and maximum", () => {
+            const smallViewport = {
+                width: 280,
+                height: 180,
+            };
+
+            const resultEast = calculateFloatingWindowResize(
+                start,
+                "e",
+                2000,
+                0,
+                smallViewport,
+            );
+
+            const resultSouth = calculateFloatingWindowResize(
+                start,
+                "s",
+                0,
+                2000,
+                smallViewport,
+            );
+
+            expect(resultEast.width).toBe(280);
+            expect(resultSouth.height).toBe(180);
+        });
+    });
+
+    describe("zero viewport", () => {
+        it("does not apply maximum dimensions when viewport is zero", () => {
+            const zeroViewport = {
+                width: 0,
+                height: 0,
+            };
+
+            const result = calculateFloatingWindowResize(
+                start,
+                "se",
+                5000,
+                5000,
+                zeroViewport,
+            );
+
+            expect(result.width).toBe(5600);
+            expect(result.height).toBe(5400);
+        });
+    });
+
 });

@@ -11,7 +11,8 @@ export const FLOATING_WINDOW_CONSTRAINTS = {
     resize: {
         minWidth: 320,
         minHeight: 200,
-
+        maxWidth: "viewport",
+        maxHeight: "viewport",
         // A méretezési felületek vastagsága.
         edgeSize: 8,
 

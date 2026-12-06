@@ -17,6 +17,10 @@ import type {
     FloatingWindowResizeDirection,
 } from "./floating-window-resize.types";
 
+import {
+    getFloatingWindowSizeConstraints,
+} from "../placement/constraints/floating-window-size-constraints";
+
 export function calculateFloatingWindowResize(
     start: FloatingWindowPlacement,
     direction: FloatingWindowResizeDirection,
@@ -27,7 +31,9 @@ export function calculateFloatingWindowResize(
     const {
         minWidth,
         minHeight,
-    } = FLOATING_WINDOW_CONSTRAINTS.resize;
+        maxWidth,
+        maxHeight,
+    } = getFloatingWindowSizeConstraints(viewport);
 
     const {
         headerHorizontalInset,
@@ -58,18 +64,20 @@ export function calculateFloatingWindowResize(
 
     if (resizeEast) {
         // A bal oldal rögzített.
-        // A fejlécből legalább maxMinVisibleWidth
-        // maradjon látható.
-        const allowedMinWidth = Math.max(
-            minWidth,
-            maxMinVisibleWidth +
-            headerHorizontalInset -
-            start.x,
+        const allowedMinWidth = Math.min(
+            Math.max(
+                minWidth,
+                maxMinVisibleWidth +
+                headerHorizontalInset -
+                start.x,
+            ),
+            maxWidth,
         );
 
-        width = Math.max(
-            allowedMinWidth,
+        width = clamp(
             start.width + deltaX,
+            allowedMinWidth,
+            maxWidth,
         );
     }
 
@@ -77,17 +85,21 @@ export function calculateFloatingWindowResize(
         // A jobb oldal rögzített.
         const right = start.x + start.width;
 
-        const allowedMinWidth = Math.max(
-            minWidth,
-            right -
-            viewport.width +
-            maxMinVisibleWidth +
-            headerHorizontalInset,
+        const allowedMinWidth = Math.min(
+            Math.max(
+                minWidth,
+                right -
+                viewport.width +
+                maxMinVisibleWidth +
+                headerHorizontalInset,
+            ),
+            maxWidth,
         );
 
-        width = Math.max(
-            allowedMinWidth,
+        width = clamp(
             start.width - deltaX,
+            allowedMinWidth,
+            maxWidth,
         );
 
         x = right - width;
@@ -99,9 +111,10 @@ export function calculateFloatingWindowResize(
 
     if (resizeSouth) {
         // A felső oldal rögzített.
-        height = Math.max(
-            minHeight,
+        height = clamp(
             start.height + deltaY,
+            minHeight,
+            maxHeight,
         );
     }
 
@@ -114,12 +127,14 @@ export function calculateFloatingWindowResize(
             bottom - verticalBounds.maxY,
         );
 
-        const allowedMaxHeight =
-            bottom - verticalBounds.minY;
+        const allowedMaxHeight = Math.min(
+            bottom - verticalBounds.minY,
+            maxHeight,
+        );
 
         height = clamp(
             start.height - deltaY,
-            allowedMinHeight,
+            Math.min(allowedMinHeight, allowedMaxHeight),
             allowedMaxHeight,
         );
 

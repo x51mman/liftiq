@@ -7,6 +7,7 @@ import {
 
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { FloatingWindowModel } from "@model";
+import type { FloatingWindowPlacement, FloatingWindowResizeDirection } from "../engine";
 
 import { useWorkspaceStore } from "../store";
 import { LayoutRenderer } from "./LayoutRenderer";
@@ -15,6 +16,7 @@ import { FloatingWindowHeader } from "./FloatingWindowHeader";
 import { findPanelUnderPointer } from "./find-panel-under-pointer";
 import { getPanelElement } from "./panel-dom-registry";
 import { calculateDockPosition } from "./calculate-dock-position";
+import { calculateFloatingWindowResize } from "../engine";
 
 type Props = {
     node: FloatingWindowModel;
@@ -29,12 +31,58 @@ type DragState = {
     pointerId: number | null;
 };
 
+type ResizeState = {
+    direction: FloatingWindowResizeDirection | null;
+    startPointerX: number;
+    startPointerY: number;
+    startPlacement: FloatingWindowPlacement | null;
+    pointerId: number | null;
+};
+
 type DockPreviewKey = {
     targetPanelId: string;
     position: string;
 };
 
 const HEADER_EDGE_THRESHOLD = 12;
+
+const RESIZE_HANDLES: {
+    direction: FloatingWindowResizeDirection;
+    className: string;
+}[] = [
+        {
+            direction: "n",
+            className: "top-0 left-[14px] right-[14px] h-2 cursor-n-resize",
+        },
+        {
+            direction: "s",
+            className: "bottom-0 left-[14px] right-[14px] h-2 cursor-s-resize",
+        },
+        {
+            direction: "e",
+            className: "right-0 top-[14px] bottom-[14px] w-2 cursor-e-resize",
+        },
+        {
+            direction: "w",
+            className: "left-0 top-[14px] bottom-[14px] w-2 cursor-w-resize",
+        },
+        {
+            direction: "ne",
+            className: "right-0 top-0 h-[14px] w-[14px] cursor-ne-resize",
+        },
+        {
+            direction: "nw",
+            className: "left-0 top-0 h-[14px] w-[14px] cursor-nw-resize",
+        },
+        {
+            direction: "se",
+            className: "right-0 bottom-0 h-[14px] w-[14px] cursor-se-resize",
+        },
+        {
+            direction: "sw",
+            className: "left-0 bottom-0 h-[14px] w-[14px] cursor-sw-resize",
+        },
+    ];
 
 const INITIAL_DRAG_STATE: DragState = {
     startPointerX: 0,
@@ -45,7 +93,25 @@ const INITIAL_DRAG_STATE: DragState = {
     pointerId: null,
 };
 
+const INITIAL_RESIZE_STATE: ResizeState = {
+    direction: null,
+    startPointerX: 0,
+    startPointerY: 0,
+    startPlacement: null,
+    pointerId: null,
+};
+
 export function FloatingWindow({ node }: Props) {
+    const resizeFloatingWindow = useWorkspaceStore(
+        (state) => state.resizeFloatingWindow,
+    );
+
+    const viewportSize = useWorkspaceStore(
+        (state) => state.viewportSize,
+    );
+
+    const viewportSizeRef = useRef(viewportSize);
+
     const showDockPreview = useWorkspaceStore(
         (state) => state.showDockPreview,
     );
@@ -94,6 +160,9 @@ export function FloatingWindow({ node }: Props) {
 
     const [isHeaderVisible, setIsHeaderVisible] = useState(false);
 
+    const [hoveredResizeDirection, setHoveredResizeDirection] =
+        useState<FloatingWindowResizeDirection | null>(null);
+
     const headerHideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
         null,
     );
@@ -116,13 +185,19 @@ export function FloatingWindow({ node }: Props) {
         headerHideTimeoutRef.current = setTimeout(() => {
             headerHideTimeoutRef.current = null;
 
-            if (!dragRef.current.isDragging) {
+            if (
+                !dragRef.current.isDragging &&
+                resizeRef.current.direction === null
+            ) {
                 setIsHeaderVisible(false);
             }
         }, 400);
     }, [cancelHeaderHideTimeout]);
 
+    const resizeRef = useRef<ResizeState>(INITIAL_RESIZE_STATE);
+
     const nodeRef = useRef(node);
+
     const dragRef = useRef<DragState>(INITIAL_DRAG_STATE);
 
     const windowRef = useRef<HTMLDivElement>(null);
@@ -134,11 +209,17 @@ export function FloatingWindow({ node }: Props) {
         y: number;
     } | null>(null);
 
+    const resizeRafRef = useRef<number | null>(null);
+
+    const nextResizePlacementRef =
+        useRef<FloatingWindowPlacement | null>(null);
+
     const lastPreviewRef = useRef<DockPreviewKey | null>(null);
 
     useEffect(() => {
         nodeRef.current = node;
-    }, [node]);
+        viewportSizeRef.current = viewportSize;
+    }, [node, viewportSize]);
 
     /*
      * A drag közben érkező pozícióváltozásokat egyetlen
@@ -161,6 +242,141 @@ export function FloatingWindow({ node }: Props) {
         nextPositionRef.current = null;
         rafRef.current = null;
     }, [moveFloatingWindow]);
+
+    const getResizePlacement = useCallback(
+        (
+            pointerX: number,
+            pointerY: number,
+        ): FloatingWindowPlacement | null => {
+            const resize = resizeRef.current;
+
+            if (
+                resize.direction === null ||
+                resize.startPlacement === null
+            ) {
+                return null;
+            }
+
+            return calculateFloatingWindowResize(
+                resize.startPlacement,
+                resize.direction,
+                pointerX - resize.startPointerX,
+                pointerY - resize.startPointerY,
+                viewportSizeRef.current,
+            );
+        },
+        [],
+    );
+
+    const flushResize = useCallback(() => {
+        const nextPlacement = nextResizePlacementRef.current;
+
+        if (!nextPlacement) {
+            resizeRafRef.current = null;
+            return;
+        }
+
+        resizeFloatingWindow(
+            nodeRef.current.id,
+            nextPlacement,
+        );
+
+        nextResizePlacementRef.current = null;
+        resizeRafRef.current = null;
+    }, [resizeFloatingWindow]);
+
+    const handleResizePointerMove = useCallback(
+        (event: PointerEvent) => {
+            const resize = resizeRef.current;
+
+            if (
+                resize.direction === null ||
+                resize.pointerId !== event.pointerId
+            ) {
+                return;
+            }
+
+            const placement = getResizePlacement(
+                event.clientX,
+                event.clientY,
+            );
+
+            if (!placement) {
+                return;
+            }
+
+            nextResizePlacementRef.current = placement;
+
+            if (resizeRafRef.current === null) {
+                resizeRafRef.current =
+                    requestAnimationFrame(flushResize);
+            }
+        },
+        [flushResize, getResizePlacement],
+    );
+
+    const handleResizePointerUp = useCallback(
+        (event: PointerEvent) => {
+            const resize = resizeRef.current;
+
+            if (
+                resize.direction === null ||
+                resize.pointerId !== event.pointerId
+            ) {
+                return;
+            }
+
+            const finalPlacement = getResizePlacement(
+                event.clientX,
+                event.clientY,
+            );
+
+            window.removeEventListener(
+                "pointermove",
+                handleResizePointerMove,
+            );
+
+            window.removeEventListener(
+                "pointerup",
+                handleResizePointerUp,
+            );
+
+            window.removeEventListener(
+                "pointercancel",
+                handleResizePointerUp,
+            );
+
+            if (resizeRafRef.current !== null) {
+                cancelAnimationFrame(resizeRafRef.current);
+                resizeRafRef.current = null;
+            }
+
+            nextResizePlacementRef.current = null;
+
+            if (finalPlacement) {
+                resizeFloatingWindow(
+                    nodeRef.current.id,
+                    finalPlacement,
+                );
+            }
+
+            const capturedElement = windowRef.current;
+
+            if (
+                capturedElement?.hasPointerCapture(event.pointerId)
+            ) {
+                capturedElement.releasePointerCapture(event.pointerId);
+            }
+
+            resizeRef.current = INITIAL_RESIZE_STATE;
+            setHoveredResizeDirection(null);
+        },
+        [
+            getResizePlacement,
+            handleResizePointerMove,
+            resizeFloatingWindow,
+        ],
+    );
 
     const clearDockPreview = useCallback(() => {
         lastPreviewRef.current = null;
@@ -235,18 +451,16 @@ export function FloatingWindow({ node }: Props) {
                 event.clientY,
             );
 
-            const previewKey = `${targetPanelId}:${position}`;
-
             if (
                 lastPreviewRef.current?.targetPanelId === targetPanelId &&
-                lastPreviewRef.current.position === previewKey
+                lastPreviewRef.current.position === position
             ) {
                 return;
             }
 
             lastPreviewRef.current = {
                 targetPanelId,
-                position: previewKey,
+                position,
             };
 
             showDockPreview(targetPanelId, position);
@@ -366,14 +580,130 @@ export function FloatingWindow({ node }: Props) {
                 handlePointerUp,
             );
 
+            window.removeEventListener(
+                "pointermove",
+                handleResizePointerMove,
+            );
+
+            window.removeEventListener(
+                "pointerup",
+                handleResizePointerUp,
+            );
+
+            window.removeEventListener(
+                "pointercancel",
+                handleResizePointerUp,
+            );
+
             if (rafRef.current !== null) {
                 cancelAnimationFrame(rafRef.current);
+                rafRef.current = null;
+            }
+
+            if (resizeRafRef.current !== null) {
+                cancelAnimationFrame(resizeRafRef.current);
+                resizeRafRef.current = null;
             }
 
             lastPreviewRef.current = null;
+            resizeRef.current = INITIAL_RESIZE_STATE;
+            nextResizePlacementRef.current = null;
             cancelHeaderHideTimeout();
         };
-    }, [cancelHeaderHideTimeout, handlePointerMove, handlePointerUp]);
+    },
+        [
+            cancelHeaderHideTimeout,
+            handlePointerMove,
+            handlePointerUp,
+            handleResizePointerMove,
+            handleResizePointerUp,
+        ]
+    );
+
+    const isResizeHandleHighlighted = (
+        direction: FloatingWindowResizeDirection,
+    ): boolean => {
+        const activeDirection =
+            resizeRef.current.direction ?? hoveredResizeDirection;
+
+        if (!activeDirection) {
+            return false;
+        }
+
+        return (
+            direction === activeDirection ||
+            (
+                direction.length === 1 &&
+                activeDirection.includes(direction)
+            )
+        );
+    };
+
+    const handleResizePointerDown = useCallback(
+        (
+            event: ReactPointerEvent<HTMLDivElement>,
+            direction: FloatingWindowResizeDirection,
+        ) => {
+            if (event.button !== 0) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            // Nem indítható egyszerre mozgatás és átméretezés.
+            if (dragRef.current.isDragging) {
+                return;
+            }
+
+            // Korábbi resize állapot kizárása.
+            if (resizeRef.current.direction !== null) {
+                return;
+            }
+
+            activateFloatingWindow(nodeRef.current.id);
+
+            clearDockPreview();
+
+            const currentNode = nodeRef.current;
+
+            resizeRef.current = {
+                direction,
+                startPointerX: event.clientX,
+                startPointerY: event.clientY,
+                startPlacement: {
+                    x: currentNode.x,
+                    y: currentNode.y,
+                    width: currentNode.width,
+                    height: currentNode.height,
+                },
+                pointerId: event.pointerId,
+            };
+
+            windowRef.current?.setPointerCapture(event.pointerId);
+
+            window.addEventListener(
+                "pointermove",
+                handleResizePointerMove,
+            );
+
+            window.addEventListener(
+                "pointerup",
+                handleResizePointerUp,
+            );
+
+            window.addEventListener(
+                "pointercancel",
+                handleResizePointerUp,
+            );
+        },
+        [
+            activateFloatingWindow,
+            clearDockPreview,
+            handleResizePointerMove,
+            handleResizePointerUp,
+        ],
+    );
 
     const handleHeaderPointerDown = useCallback(
         (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -466,11 +796,14 @@ export function FloatingWindow({ node }: Props) {
     );
 
     const handleWindowPointerLeave = useCallback(() => {
-        if (dragRef.current.isDragging) {
+        if (
+            dragRef.current.isDragging ||
+            resizeRef.current.direction !== null
+        ) {
             return;
         }
-        scheduleHeaderHide();
 
+        scheduleHeaderHide();
     }, [scheduleHeaderHide]);
 
 
@@ -504,6 +837,39 @@ export function FloatingWindow({ node }: Props) {
                     canUndock={canUndock}
                 />
             </div>
+
+            {RESIZE_HANDLES.map(({ direction, className }) => {
+                const isHighlighted =
+                    isResizeHandleHighlighted(direction);
+
+                return (
+                    <div
+                        key={direction}
+                        className={[
+                            "absolute z-30",
+                            className,
+                            "transition-colors duration-100",
+                            isHighlighted
+                                ? "bg-cyan-400/80 shadow-[0_0_8px_rgba(34,211,238,0.7)]"
+                                : "bg-transparent hover:bg-cyan-400/40",
+                        ].join(" ")}
+                        onPointerEnter={() => {
+                            if (resizeRef.current.direction === null) {
+                                setHoveredResizeDirection(direction);
+                            }
+                        }}
+                        onPointerLeave={() => {
+                            if (resizeRef.current.direction === null) {
+                                setHoveredResizeDirection(null);
+                            }
+                        }}
+                        onPointerDown={(event) => {
+                            handleResizePointerDown(event, direction);
+                            setHoveredResizeDirection(direction);
+                        }}
+                    />
+                );
+            })}
 
             {/*
          * A fejléc abszolút pozicionált, ezért nem vesz el

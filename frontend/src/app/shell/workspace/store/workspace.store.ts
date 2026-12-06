@@ -26,6 +26,8 @@ import {
     executeOpenPanelCommand, executeFocusPanelCommand, executeReconcileFloatingWindowsCommand,
 } from "../engine";
 
+import type { FloatingWindowPlacement } from "../engine";
+
 interface WorkspaceStore
     extends WorkspaceState {
 
@@ -70,11 +72,10 @@ interface WorkspaceStore
         y: number,
     ): void;
 
-    resizeFloatingWindow(
+    resizeFloatingWindow: (
         nodeId: string,
-        width: number,
-        height: number,
-    ): void;
+        placement: FloatingWindowPlacement,
+    ) => void;
 
     closeFloatingWindow(
         nodeId: string,
@@ -293,20 +294,14 @@ export const useWorkspaceStore =
                 };
             }),
 
-        resizeFloatingWindow: (
-            nodeId,
-            width,
-            height,
-        ) =>
+        resizeFloatingWindow: (nodeId, placement) =>
             set((state) => {
-                const result =
-                    executeResizeFloatingWindowCommand(
-                        state.layout,
-                        nodeId,
-                        width,
-                        height,
-                        state.viewportSize,
-                    );
+                const result = executeResizeFloatingWindowCommand(
+                    state.layout,
+                    nodeId,
+                    placement,
+                    state.viewportSize,
+                );
 
                 return {
                     layout: result.layout,
