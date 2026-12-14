@@ -9,12 +9,14 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 type Props = {
     isSimpleWindow: boolean;
     isVisible: boolean;
+    isMaximized: boolean;
     onShow: () => void;
     onHide: () => void;
     onPointerDown: (
         event: ReactPointerEvent<HTMLDivElement>,
     ) => void;
     onClose: () => void;
+    onToggleMaximize: () => void;
 };
 
 const HIDE_DELAY_MS = 400;
@@ -22,10 +24,12 @@ const HIDE_DELAY_MS = 400;
 export function FloatingWindowHeader({
     isSimpleWindow,
     isVisible,
+    isMaximized,
     onShow,
     onHide,
     onPointerDown,
     onClose,
+    onToggleMaximize,
 }: Props) {
     const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
         null,
@@ -91,6 +95,15 @@ export function FloatingWindowHeader({
                     : "-translate-y-2 scale-[0.98] opacity-0 pointer-events-none",
             ].join(" ")}
             onPointerDown={onPointerDown}
+            onDoubleClick={(event) => {
+                if (
+                    (event.target as HTMLElement).closest("button")
+                ) {
+                    return;
+                }
+                event.stopPropagation();
+                onToggleMaximize();
+            }}
             onPointerEnter={handlePointerEnter}
             onPointerLeave={handlePointerLeave}
         >
@@ -213,6 +226,88 @@ export function FloatingWindowHeader({
                     <span className="text-lg leading-none transition-transform duration-150 group-hover:scale-110">
                         ×
                     </span>
+                </button>
+                <button
+                    type="button"
+                    aria-label={
+                        isMaximized
+                            ? "Restore floating window"
+                            : "Maximize floating window"
+                    }
+                    title={
+                        isMaximized
+                            ? "Restore window"
+                            : "Maximize window"
+                    }
+                    className="
+                        group
+                        flex
+                        h-8
+                        w-8
+                        shrink-0
+                        items-center
+                        justify-center
+                        rounded-lg
+                        border
+                        border-slate-500/40
+                        bg-gradient-to-b
+                        from-slate-600/80
+                        to-slate-900
+                        text-slate-300
+                        shadow-[0_3px_5px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.12),inset_0_-1px_0_rgba(0,0,0,0.7)]
+                        transition-all
+                        duration-150
+                        hover:border-cyan-400/50
+                        hover:from-cyan-500/20
+                        hover:to-cyan-950/80
+                        hover:text-cyan-200
+                        hover:shadow-[0_0_12px_rgba(34,211,238,0.18),inset_0_1px_0_rgba(255,255,255,0.12)]
+                        active:translate-y-px
+                    "
+                    onPointerDown={(event) => {
+                        event.stopPropagation();
+                    }}
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        onToggleMaximize();
+                    }}
+                >
+                    {isMaximized ? (
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            className="h-4 w-4 transition-transform duration-150 group-hover:scale-110"
+                        >
+                            <rect
+                                x="8"
+                                y="8"
+                                width="12"
+                                height="12"
+                                rx="1.5"
+                            />
+                            <path
+                                d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"
+                            />
+                        </svg>
+                    ) : (
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            className="h-4 w-4 transition-transform duration-150 group-hover:scale-110"
+                        >
+                            <rect
+                                x="4"
+                                y="4"
+                                width="16"
+                                height="16"
+                                rx="1.5"
+                            />
+                        </svg>
+                    )}
                 </button>
             </div>
         </div>

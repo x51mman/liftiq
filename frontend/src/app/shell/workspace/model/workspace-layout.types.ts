@@ -1,5 +1,7 @@
 import type { LayoutNode } from "./panel-layout.types";
 
+import type { FloatingWindowPlacement } from "../engine";
+
 export interface FloatingWindowModel {
     id: string;
 
@@ -19,6 +21,17 @@ export interface FloatingWindowModel {
     height: number;
 
     zIndex: number;
+
+    /**
+     * Jelzi, hogy az ablak maximalizált állapotban van-e.
+     */
+    isMaximized: boolean;
+
+    /**
+     * A maximalizálás előtti ablakméret és pozíció.
+     * Restore esetén ebből állítjuk vissza az ablakot.
+     */
+    restorePlacement: FloatingWindowPlacement | null;
 }
 
 export interface WorkspaceLayout {

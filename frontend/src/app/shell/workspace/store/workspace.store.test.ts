@@ -32,6 +32,8 @@ function createWindow(
         width: 600,
         height: 400,
         zIndex: 1,
+        isMaximized: false,
+        restorePlacement: null,
 
         ...overrides,
     };
@@ -224,4 +226,226 @@ describe("workspace store - setLayout", () => {
         expect(state.layout).toBe(layout);
         expect(state.layout.floating[0]).toBe(window);
     });
+
+    describe("workspace store - maximizeFloatingWindow", () => {
+        beforeEach(() => {
+            useWorkspaceStore.setState(
+                useWorkspaceStore.getInitialState(),
+                true,
+            );
+        });
+
+        it("should maximize a window and preserve its original placement", () => {
+            const window = createWindow({
+                x: 100,
+                y: 120,
+                width: 600,
+                height: 400,
+            });
+
+            const layout: WorkspaceLayout = {
+                floating: [window],
+            };
+
+            const store = useWorkspaceStore.getState();
+
+            store.setViewportSize({
+                width: 1200,
+                height: 800,
+            });
+
+            store.setLayout(layout);
+
+            useWorkspaceStore.getState().maximizeFloatingWindow(
+                "window-1",
+            );
+
+            const state = useWorkspaceStore.getState();
+            const maximizedWindow = state.layout.floating[0];
+
+            expect(maximizedWindow.x).toBe(0);
+            expect(maximizedWindow.y).toBe(0);
+            expect(maximizedWindow.width).toBe(1200);
+            expect(maximizedWindow.height).toBe(800);
+
+            expect(maximizedWindow.isMaximized).toBe(true);
+
+            expect(maximizedWindow.restorePlacement).toEqual({
+                x: 100,
+                y: 120,
+                width: 600,
+                height: 400,
+            });
+
+            expect(maximizedWindow.id).toBe(window.id);
+            expect(maximizedWindow.root).toBe(window.root);
+            expect(maximizedWindow.zIndex).toBe(window.zIndex);
+        });
+
+        it("should not overwrite the original restore placement when maximizing an already maximized window", () => {
+            const restorePlacement = {
+                x: 100,
+                y: 120,
+                width: 600,
+                height: 400,
+            };
+
+            const window = createWindow({
+                x: 0,
+                y: 0,
+                width: 1200,
+                height: 800,
+                isMaximized: true,
+                restorePlacement,
+            });
+
+            useWorkspaceStore.setState({
+                layout: {
+                    floating: [window],
+                },
+                viewportSize: {
+                    width: 1200,
+                    height: 800,
+                },
+            });
+
+            useWorkspaceStore.getState().maximizeFloatingWindow(
+                "window-1",
+            );
+
+            const state = useWorkspaceStore.getState();
+            const maximizedWindow = state.layout.floating[0];
+
+            expect(maximizedWindow).toBe(window);
+            expect(maximizedWindow.restorePlacement).toBe(
+                restorePlacement,
+            );
+        });
+    });
+
+    describe("workspace store - restoreFloatingWindow", () => {
+        beforeEach(() => {
+            useWorkspaceStore.setState(
+                useWorkspaceStore.getInitialState(),
+                true,
+            );
+        });
+
+        it("should restore a maximized window to its original placement", () => {
+            const window = createWindow({
+                x: 100,
+                y: 120,
+                width: 600,
+                height: 400,
+            });
+
+            const store = useWorkspaceStore.getState();
+
+            store.setViewportSize({
+                width: 1200,
+                height: 800,
+            });
+
+            store.setLayout({
+                floating: [window],
+            });
+
+            useWorkspaceStore.getState().maximizeFloatingWindow(
+                "window-1",
+            );
+
+            useWorkspaceStore.getState().restoreFloatingWindow(
+                "window-1",
+            );
+
+            const state = useWorkspaceStore.getState();
+            const restoredWindow = state.layout.floating[0];
+
+            expect(restoredWindow.x).toBe(100);
+            expect(restoredWindow.y).toBe(120);
+            expect(restoredWindow.width).toBe(600);
+            expect(restoredWindow.height).toBe(400);
+
+            expect(restoredWindow.isMaximized).toBe(false);
+            expect(restoredWindow.restorePlacement).toBeNull();
+
+            expect(restoredWindow.id).toBe(window.id);
+            expect(restoredWindow.root).toBe(window.root);
+            expect(restoredWindow.zIndex).toBe(window.zIndex);
+        });
+
+        it("should restore a window after the viewport has changed", () => {
+            const window = createWindow({
+                x: 1000,
+                y: 500,
+                width: 800,
+                height: 600,
+            });
+
+            const store = useWorkspaceStore.getState();
+
+            store.setViewportSize({
+                width: 1200,
+                height: 800,
+            });
+
+            store.setLayout({
+                floating: [window],
+            });
+
+            useWorkspaceStore.getState().maximizeFloatingWindow(
+                "window-1",
+            );
+
+            // A viewport időközben kisebb lett.
+            useWorkspaceStore.getState().setViewportSize({
+                width: 800,
+                height: 600,
+            });
+
+            useWorkspaceStore.getState().restoreFloatingWindow(
+                "window-1",
+            );
+
+            const state = useWorkspaceStore.getState();
+            const restoredWindow = state.layout.floating[0];
+
+            expect(restoredWindow.isMaximized).toBe(false);
+            expect(restoredWindow.restorePlacement).toBeNull();
+
+            expect(restoredWindow.x).toBeLessThanOrEqual(800 - 120);
+
+            expect(restoredWindow.y).toBeLessThanOrEqual(600 - 44);
+
+            expect(restoredWindow.x).toBeGreaterThanOrEqual(
+                -restoredWindow.width + 120,
+            );
+        });
+
+        it("should not modify the layout when restoring a non-maximized window", () => {
+            const window = createWindow();
+
+            const layout: WorkspaceLayout = {
+                floating: [window],
+            };
+
+            useWorkspaceStore.setState({
+                layout,
+                viewportSize: {
+                    width: 1200,
+                    height: 800,
+                },
+            });
+
+            useWorkspaceStore.getState().restoreFloatingWindow(
+                "window-1",
+            );
+
+            const state = useWorkspaceStore.getState();
+
+            expect(state.layout).toBe(layout);
+            expect(state.layout.floating[0]).toBe(window);
+        });
+    });
+
 });

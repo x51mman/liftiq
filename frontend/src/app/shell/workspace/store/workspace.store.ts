@@ -24,6 +24,8 @@ import {
     executeBringFloatingWindowToFrontCommand, executeHideDockPreviewCommand,
     executeShowDockPreviewCommand, executeDockPanelCommand, executeUndockPanelCommand,
     executeOpenPanelCommand, executeFocusPanelCommand, executeReconcileFloatingWindowsCommand,
+    executeMaximizeFloatingWindowCommand, executeRestoreFloatingWindowCommand,
+    executeBeginDragFloatingWindowCommand,
 } from "../engine";
 
 import type { FloatingWindowPlacement } from "../engine";
@@ -77,6 +79,14 @@ interface WorkspaceStore
         placement: FloatingWindowPlacement,
     ) => void;
 
+    maximizeFloatingWindow(
+        nodeId: string,
+    ): void;
+
+    restoreFloatingWindow(
+        nodeId: string,
+    ): void;
+
     closeFloatingWindow(
         nodeId: string,
     ): void;
@@ -127,6 +137,14 @@ interface WorkspaceStore
 
     focusPanel(
         panelId: PanelId,
+    ): void;
+
+    beginDragFloatingWindow(
+        nodeId: string,
+        cursor: {
+            x: number;
+            y: number;
+        },
     ): void;
 }
 
@@ -300,6 +318,32 @@ export const useWorkspaceStore =
                     state.layout,
                     nodeId,
                     placement,
+                    state.viewportSize,
+                );
+
+                return {
+                    layout: result.layout,
+                };
+            }),
+
+        maximizeFloatingWindow: (nodeId) =>
+            set((state) => {
+                const result = executeMaximizeFloatingWindowCommand(
+                    state.layout,
+                    nodeId,
+                    state.viewportSize,
+                );
+
+                return {
+                    layout: result.layout,
+                };
+            }),
+
+        restoreFloatingWindow: (nodeId) =>
+            set((state) => {
+                const result = executeRestoreFloatingWindowCommand(
+                    state.layout,
+                    nodeId,
                     state.viewportSize,
                 );
 
@@ -558,5 +602,19 @@ export const useWorkspaceStore =
                     panelId,
                 ),
             ),
+
+        beginDragFloatingWindow: (nodeId, cursor) =>
+            set((state) => {
+                const result = executeBeginDragFloatingWindowCommand(
+                    state.layout,
+                    nodeId,
+                    cursor,
+                    state.viewportSize,
+                );
+
+                return {
+                    layout: result.layout,
+                };
+            }),
 
     }));

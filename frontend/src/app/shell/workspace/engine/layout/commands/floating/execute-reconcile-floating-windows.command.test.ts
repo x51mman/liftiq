@@ -36,6 +36,8 @@ function createWindow(
         width: 600,
         height: 400,
         zIndex: 1,
+        isMaximized: false,
+        restorePlacement: null,
 
         ...overrides,
     };

@@ -31,6 +31,12 @@ type DragState = {
     pointerId: number | null;
 };
 
+type PendingDragState = {
+    startPointerX: number;
+    startPointerY: number;
+    pointerId: number;
+} | null;
+
 type ResizeState = {
     direction: FloatingWindowResizeDirection | null;
     startPointerX: number;
@@ -45,6 +51,7 @@ type DockPreviewKey = {
 };
 
 const HEADER_EDGE_THRESHOLD = 12;
+const DRAG_THRESHOLD = 5;
 
 const RESIZE_HANDLES: {
     direction: FloatingWindowResizeDirection;
@@ -124,6 +131,18 @@ export function FloatingWindow({ node }: Props) {
         (state) => state.moveFloatingWindow,
     );
 
+    const beginDragFloatingWindow = useWorkspaceStore(
+        (state) => state.beginDragFloatingWindow,
+    );
+
+    const maximizeFloatingWindow = useWorkspaceStore(
+        (state) => state.maximizeFloatingWindow,
+    );
+
+    const restoreFloatingWindow = useWorkspaceStore(
+        (state) => state.restoreFloatingWindow,
+    );
+
     const closeFloatingWindow = useWorkspaceStore(
         (state) => state.closeFloatingWindow,
     );
@@ -141,6 +160,19 @@ export function FloatingWindow({ node }: Props) {
     );
 
     const isActive = activeWindowId === node.id;
+
+    const isMaximized = node.isMaximized;
+
+    const handleToggleMaximize = useCallback(() => {
+        if (nodeRef.current.isMaximized) {
+            restoreFloatingWindow(nodeRef.current.id);
+        } else {
+            maximizeFloatingWindow(nodeRef.current.id);
+        }
+    }, [
+        maximizeFloatingWindow,
+        restoreFloatingWindow,
+    ]);
 
     /*
      * Csak a közvetlenül egyetlen PanelNode-ból álló
@@ -199,6 +231,8 @@ export function FloatingWindow({ node }: Props) {
     const nodeRef = useRef(node);
 
     const dragRef = useRef<DragState>(INITIAL_DRAG_STATE);
+
+    const pendingDragRef = useRef<PendingDragState>(null);
 
     const windowRef = useRef<HTMLDivElement>(null);
 
@@ -390,8 +424,103 @@ export function FloatingWindow({ node }: Props) {
      * után azonnal visszatérünk: a dockolási logika
      * egyáltalán nem fut le.
      */
+
     const handlePointerMove = useCallback(
         (event: PointerEvent) => {
+            /*
+             * Maximalizált ablaknál először csak azt figyeljük,
+             * hogy a kurzor elmozdult-e a drag küszöbön túl.
+             */
+            const pendingDrag = pendingDragRef.current;
+
+            if (
+                pendingDrag &&
+                pendingDrag.pointerId === event.pointerId
+            ) {
+                const deltaX =
+                    event.clientX - pendingDrag.startPointerX;
+
+                const deltaY =
+                    event.clientY - pendingDrag.startPointerY;
+
+                if (Math.hypot(deltaX, deltaY) < DRAG_THRESHOLD) {
+                    return;
+                }
+
+                /*
+                 * A kurzor koordinátáit a WorkspaceViewport
+                 * koordinátarendszerére alakítjuk.
+                 */
+                const viewportElement =
+                    windowRef.current?.closest(
+                        "[data-workspace-viewport]",
+                    );
+
+                const viewportRect =
+                    viewportElement?.getBoundingClientRect();
+
+                if (!viewportRect) {
+                    return;
+                }
+
+                const cursor = {
+                    x: event.clientX - viewportRect.left,
+                    y: event.clientY - viewportRect.top,
+                };
+
+                /*
+                 * Először aktiváljuk, majd visszaállítjuk
+                 * az ablakot a kurzorhoz igazítva.
+                 */
+                activateFloatingWindow(nodeRef.current.id);
+
+                beginDragFloatingWindow(
+                    nodeRef.current.id,
+                    cursor,
+                );
+
+                /*
+                 * A Store-ból kiolvassuk a ténylegesen
+                 * visszaállított ablakpozíciót.
+                 */
+                const restoredWindow =
+                    useWorkspaceStore
+                        .getState()
+                        .layout.floating.find(
+                            window => window.id === nodeRef.current.id,
+                        );
+
+                pendingDragRef.current = null;
+
+                if (!restoredWindow || restoredWindow.isMaximized) {
+                    return;
+                }
+
+                nodeRef.current = restoredWindow;
+
+                /*
+                 * A küszöböt átlépő pozíció lesz az új
+                 * drag kezdőpontja. A BeginDrag már
+                 * ehhez a kurzorpozícióhoz igazította az ablakot.
+                 */
+                dragRef.current = {
+                    startPointerX: event.clientX,
+                    startPointerY: event.clientY,
+                    startX: restoredWindow.x,
+                    startY: restoredWindow.y,
+                    isDragging: true,
+                    pointerId: event.pointerId,
+                };
+
+                showWindowHeader();
+
+                if (!isSimpleWindow) {
+                    clearDockPreview();
+                }
+
+                return;
+            }
+
             const drag = dragRef.current;
 
             if (
@@ -417,7 +546,6 @@ export function FloatingWindow({ node }: Props) {
             if (!isSimpleWindow || simplePanelId === null) {
                 return;
             }
-
             // Az egyszerű ablak saját paneljét kizárjuk a célok közül.
             const targetPanelId = findPanelUnderPointer(
                 event.clientX,
@@ -466,11 +594,14 @@ export function FloatingWindow({ node }: Props) {
             showDockPreview(targetPanelId, position);
         },
         [
+            activateFloatingWindow,
+            beginDragFloatingWindow,
             clearDockPreview,
             flushPosition,
             isSimpleWindow,
-            simplePanelId,
             showDockPreview,
+            showWindowHeader,
+            simplePanelId,
         ],
     );
 
@@ -482,6 +613,40 @@ export function FloatingWindow({ node }: Props) {
     const handlePointerUp = useCallback(
         (event: PointerEvent) => {
             const drag = dragRef.current;
+
+            const pendingDrag = pendingDragRef.current;
+
+            if (
+                pendingDrag &&
+                pendingDrag.pointerId === event.pointerId
+            ) {
+                pendingDragRef.current = null;
+
+                window.removeEventListener(
+                    "pointermove",
+                    handlePointerMove,
+                );
+
+                window.removeEventListener(
+                    "pointerup",
+                    handlePointerUp,
+                );
+
+                window.removeEventListener(
+                    "pointercancel",
+                    handlePointerUp,
+                );
+
+                const capturedElement = windowRef.current;
+
+                if (
+                    capturedElement?.hasPointerCapture(event.pointerId)
+                ) {
+                    capturedElement.releasePointerCapture(event.pointerId);
+                }
+
+                return;
+            }
 
             if (
                 !drag.isDragging ||
@@ -644,6 +809,10 @@ export function FloatingWindow({ node }: Props) {
             event: ReactPointerEvent<HTMLDivElement>,
             direction: FloatingWindowResizeDirection,
         ) => {
+            // Maximalizált ablakot nem lehet
+            if (nodeRef.current.isMaximized) {
+                return;
+            }
             if (event.button !== 0) {
                 return;
             }
@@ -718,6 +887,15 @@ export function FloatingWindow({ node }: Props) {
                 return;
             }
 
+            /*
+             * A második kattintás már a dupla kattintás része.
+             * Nem indítunk új drag műveletet.
+             */
+            if (event.detail >= 2) {
+                pendingDragRef.current = null;
+                return;
+            }
+
             event.preventDefault();
             event.stopPropagation();
 
@@ -731,20 +909,35 @@ export function FloatingWindow({ node }: Props) {
 
             const currentNode = nodeRef.current;
 
-            dragRef.current = {
-                startPointerX: event.clientX,
-                startPointerY: event.clientY,
-                startX: currentNode.x,
-                startY: currentNode.y,
-                isDragging: true,
-                pointerId: event.pointerId,
-            };
-
             /*
-             * A capture az ablak elemére kerül.
-             * A pointer eseményeit a globális listener kezeli,
-             * és csak a dragot elindító pointert fogadja el.
+             * Maximalizált ablak:
+             * egyelőre csak függőben lévő drag állapotot rögzítünk.
              */
+            if (currentNode.isMaximized) {
+                pendingDragRef.current = {
+                    startPointerX: event.clientX,
+                    startPointerY: event.clientY,
+                    pointerId: event.pointerId,
+                };
+            } else {
+                /*
+                 * Normál ablak:
+                 * a jelenlegi drag működés változatlan.
+                 */
+                dragRef.current = {
+                    startPointerX: event.clientX,
+                    startPointerY: event.clientY,
+                    startX: currentNode.x,
+                    startY: currentNode.y,
+                    isDragging: true,
+                    pointerId: event.pointerId,
+                };
+            }
+            /*
+         * A capture az ablak elemére kerül.
+         * A pointer eseményeit a globális listener kezeli,
+         * és csak a dragot elindító pointert fogadja el.
+         */
             windowRef.current?.setPointerCapture(event.pointerId);
 
             window.addEventListener(
@@ -838,7 +1031,7 @@ export function FloatingWindow({ node }: Props) {
                 />
             </div>
 
-            {RESIZE_HANDLES.map(({ direction, className }) => {
+            {!node.isMaximized && RESIZE_HANDLES.map(({ direction, className }) => {
                 const isHighlighted =
                     isResizeHandleHighlighted(direction);
 
@@ -878,10 +1071,12 @@ export function FloatingWindow({ node }: Props) {
             <FloatingWindowHeader
                 isSimpleWindow={isSimpleWindow}
                 isVisible={isHeaderVisible}
+                isMaximized={isMaximized}
                 onShow={showWindowHeader}
                 onHide={scheduleHeaderHide}
                 onPointerDown={handleHeaderPointerDown}
                 onClose={() => closeFloatingWindow(node.id)}
+                onToggleMaximize={handleToggleMaximize}
             />
         </div>
     );

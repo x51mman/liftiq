@@ -37,6 +37,8 @@ function createLayout(
                 width,
                 height,
                 zIndex: 1,
+                isMaximized: false,
+                restorePlacement: null,
             },
         ],
     };
@@ -94,7 +96,7 @@ describe("executeResizeFloatingWindowCommand", () => {
         expect(window.x).toBe(1000);
     });
 
-    it("enforces minimum width", () => {
+    it("does not reapply minimum width after calculation", () => {
         const layout = createLayout();
 
         const result = executeResizeFloatingWindowCommand(
@@ -109,10 +111,10 @@ describe("executeResizeFloatingWindowCommand", () => {
             viewport,
         );
 
-        expect(result.layout.floating[0].width).toBe(320);
+        expect(result.layout.floating[0].width).toBe(100);
     });
 
-    it("enforces minimum height", () => {
+    it("does not reapply minimum height after calculation", () => {
         const layout = createLayout();
 
         const result = executeResizeFloatingWindowCommand(
@@ -127,7 +129,7 @@ describe("executeResizeFloatingWindowCommand", () => {
             viewport,
         );
 
-        expect(result.layout.floating[0].height).toBe(200);
+        expect(result.layout.floating[0].height).toBe(100);
     });
 
     it("changes only the size when the viewport is invalid", () => {
@@ -181,9 +183,9 @@ describe("executeResizeFloatingWindowCommand", () => {
 
     it("should preserve original dimensions for non-finite values", () => {
         const layout = createLayout(
-            1100,
+            1000,
             100,
-            100,
+            400,
             300,
         );
 
@@ -201,10 +203,10 @@ describe("executeResizeFloatingWindowCommand", () => {
 
         const window = result.layout.floating[0];
 
-        expect(window.width).toBe(100);
+        expect(window.width).toBe(400);
         expect(window.height).toBe(300);
 
-        expect(window.x).toBe(1100);
+        expect(window.x).toBe(1000);
         expect(window.y).toBe(100);
     });
 
@@ -234,6 +236,52 @@ describe("executeResizeFloatingWindowCommand", () => {
         expect(window.y).toBe(140);
         expect(window.width).toBe(650);
         expect(window.height).toBe(460);
+    });
+
+    it("enforces maximum width", () => {
+        const layout = createLayout(
+            100,
+            100,
+            400,
+            300,
+        );
+
+        const result = executeResizeFloatingWindowCommand(
+            layout,
+            "window-1",
+            {
+                x: 100,
+                y: 100,
+                width: 1500,
+                height: 300,
+            },
+            viewport,
+        );
+
+        expect(result.layout.floating[0].width).toBe(1200);
+    });
+
+    it("enforces maximum height", () => {
+        const layout = createLayout(
+            100,
+            100,
+            400,
+            300,
+        );
+
+        const result = executeResizeFloatingWindowCommand(
+            layout,
+            "window-1",
+            {
+                x: 100,
+                y: 100,
+                width: 400,
+                height: 1000,
+            },
+            viewport,
+        );
+
+        expect(result.layout.floating[0].height).toBe(800);
     });
 
 });

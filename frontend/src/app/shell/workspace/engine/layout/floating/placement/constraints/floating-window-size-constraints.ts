@@ -32,12 +32,22 @@ export function getFloatingWindowSizeConstraints(
             ? Math.min(minHeight, viewport.height)
             : minHeight,
 
-        maxWidth: maxWidth === "viewport"
-            ? (viewport.width > 0 ? viewport.width : Infinity)
-            : maxWidth,
+        maxWidth: viewport.width > 0
+            ? Math.min(
+                maxWidth === "viewport"
+                    ? viewport.width
+                    : maxWidth,
+                viewport.width,
+            )
+            : Infinity,
 
-        maxHeight: maxHeight === "viewport"
-            ? (viewport.height > 0 ? viewport.height : Infinity)
-            : maxHeight,
+        maxHeight: viewport.height > 0
+            ? Math.min(
+                maxHeight === "viewport"
+                    ? viewport.height
+                    : maxHeight,
+                viewport.height,
+            )
+            : Infinity,
     };
 }

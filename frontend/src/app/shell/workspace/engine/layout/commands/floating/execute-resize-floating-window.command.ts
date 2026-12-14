@@ -7,8 +7,12 @@ import {
 } from "./update-floating-window";
 
 import {
-    FLOATING_WINDOW_CONSTRAINTS,
-} from "../../floating/placement/constraints/floating-window-constraints";
+    getFloatingWindowSizeConstraints,
+} from "../../floating/placement/constraints/floating-window-size-constraints";
+
+import {
+    clamp,
+} from "../../floating/placement/constraints/floating-window-visibility";
 
 import {
     resolveFloatingWindowPlacement,
@@ -23,6 +27,12 @@ type Result = {
     layout: WorkspaceLayout;
 };
 
+// A minimumot nem itt érvényesítjük.
+// A calculateFloatingWindowResize a láthatóság miatt
+// megengedhet a globális minimumnál kisebb méretet is
+// (pl. északi resize a felső határon),
+// és azt itt nem szabad felülírni.
+
 export function executeResizeFloatingWindowCommand(
     layout: WorkspaceLayout,
     nodeId: string,
@@ -30,15 +40,18 @@ export function executeResizeFloatingWindowCommand(
     viewport: FloatingWindowPlacementContext["viewport"],
 ): Result {
     const {
-        minWidth,
-        minHeight,
-    } = FLOATING_WINDOW_CONSTRAINTS.resize;
+        maxWidth,
+        maxHeight,
+    } = getFloatingWindowSizeConstraints(viewport);
 
     return {
         layout: updateFloatingWindow(
             layout,
             nodeId,
             window => {
+                if (window.isMaximized) {
+                    return window;
+                }
                 const safePlacement: FloatingWindowPlacement = {
                     x: Number.isFinite(placement.x)
                         ? placement.x
@@ -48,13 +61,21 @@ export function executeResizeFloatingWindowCommand(
                         ? placement.y
                         : window.y,
 
-                    width: Number.isFinite(placement.width)
-                        ? Math.max(placement.width, minWidth)
-                        : window.width,
+                    width: clamp(
+                        Number.isFinite(placement.width)
+                            ? placement.width
+                            : window.width,
+                        0,
+                        maxWidth,
+                    ),
 
-                    height: Number.isFinite(placement.height)
-                        ? Math.max(placement.height, minHeight)
-                        : window.height,
+                    height: clamp(
+                        Number.isFinite(placement.height)
+                            ? placement.height
+                            : window.height,
+                        0,
+                        maxHeight,
+                    ),
                 };
 
                 if (

@@ -4,3 +4,6 @@ export * from "./execute-resize-floating-window.command";
 export * from "./execute-close-floating-window.command";
 export * from "./execute-bring-floating-window-to-front.command";
 export * from "./execute-reconcile-floating-windows.command";
+export * from "./execute-maximize-floating-window.command";
+export * from "./execute-restore-floating-window.command";
+export * from "./execute-begin-drag-floating-window.command";

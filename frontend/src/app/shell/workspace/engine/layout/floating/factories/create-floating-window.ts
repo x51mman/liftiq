@@ -32,5 +32,8 @@ export function createFloatingWindow(
         height: placement.height,
 
         zIndex,
+
+        isMaximized: false,
+        restorePlacement: null,
     };
 }

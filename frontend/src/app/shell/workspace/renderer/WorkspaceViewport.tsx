@@ -53,6 +53,7 @@ export function WorkspaceViewport({
     return (
         <div
             ref={viewportRef}
+            data-workspace-viewport
             className="
                 relative
                 h-full
