@@ -6,21 +6,23 @@ import {
     WorkspaceViewport,
 } from "../renderer";
 
-export function PanelManager() {
-    const layout = useWorkspaceStore(
-        (state) => state.layout,
-    );
+import type {
+    FloatingWindowModel,
+} from "../model";
 
-    if (!layout) {
-        return null;
-    }
+const EMPTY_FLOATING: FloatingWindowModel[] = [];
+
+export function PanelManager() {
+    const floating = useWorkspaceStore(
+        (state) => state.layout?.floating ?? EMPTY_FLOATING,
+    );
 
     return (
         <WorkspaceViewport>
             <DockPreviewRenderer />
 
             <FloatingRenderer
-                nodes={layout.floating}
+                nodes={floating}
             />
         </WorkspaceViewport>
     );

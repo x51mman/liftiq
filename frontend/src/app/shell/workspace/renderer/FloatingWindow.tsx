@@ -3,6 +3,7 @@ import {
     useEffect,
     useCallback,
     useState,
+    memo,
 } from "react";
 
 import type { PointerEvent as ReactPointerEvent } from "react";
@@ -108,7 +109,7 @@ const INITIAL_RESIZE_STATE: ResizeState = {
     pointerId: null,
 };
 
-export function FloatingWindow({ node }: Props) {
+export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
     const resizeFloatingWindow = useWorkspaceStore(
         (state) => state.resizeFloatingWindow,
     );
@@ -493,6 +494,21 @@ export function FloatingWindow({ node }: Props) {
                 pendingDragRef.current = null;
 
                 if (!restoredWindow || restoredWindow.isMaximized) {
+                    window.removeEventListener(
+                        "pointermove",
+                        handlePointerMove,
+                    );
+
+                    window.removeEventListener(
+                        "pointerup",
+                        handlePointerUp,
+                    );
+
+                    window.removeEventListener(
+                        "pointercancel",
+                        handlePointerUp,
+                    );
+
                     return;
                 }
 
@@ -637,14 +653,6 @@ export function FloatingWindow({ node }: Props) {
                     handlePointerUp,
                 );
 
-                const capturedElement = windowRef.current;
-
-                if (
-                    capturedElement?.hasPointerCapture(event.pointerId)
-                ) {
-                    capturedElement.releasePointerCapture(event.pointerId);
-                }
-
                 return;
             }
 
@@ -671,14 +679,6 @@ export function FloatingWindow({ node }: Props) {
                 "pointercancel",
                 handlePointerUp,
             );
-
-            const capturedElement = windowRef.current;
-
-            if (
-                capturedElement?.hasPointerCapture(event.pointerId)
-            ) {
-                capturedElement.releasePointerCapture(event.pointerId);
-            }
 
             if (rafRef.current !== null) {
                 cancelAnimationFrame(rafRef.current);
@@ -773,6 +773,9 @@ export function FloatingWindow({ node }: Props) {
             lastPreviewRef.current = null;
             resizeRef.current = INITIAL_RESIZE_STATE;
             nextResizePlacementRef.current = null;
+            dragRef.current = INITIAL_DRAG_STATE;
+            pendingDragRef.current = null;
+            nextPositionRef.current = null;
             cancelHeaderHideTimeout();
         };
     },
@@ -896,7 +899,7 @@ export function FloatingWindow({ node }: Props) {
                 return;
             }
 
-            event.preventDefault();
+            event.preventDefault()
             event.stopPropagation();
 
             activateFloatingWindow(nodeRef.current.id);
@@ -933,12 +936,6 @@ export function FloatingWindow({ node }: Props) {
                     pointerId: event.pointerId,
                 };
             }
-            /*
-         * A capture az ablak elemére kerül.
-         * A pointer eseményeit a globális listener kezeli,
-         * és csak a dragot elindító pointert fogadja el.
-         */
-            windowRef.current?.setPointerCapture(event.pointerId);
 
             window.addEventListener(
                 "pointermove",
@@ -1081,4 +1078,4 @@ export function FloatingWindow({ node }: Props) {
         </div>
     );
 
-}
+});

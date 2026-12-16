@@ -69,6 +69,7 @@ export function FloatingWindowHeader({
     return (
         <div
             className={[
+                "select-none",
                 "absolute",
                 "inset-x-3",
                 "top-2",
@@ -109,7 +110,7 @@ export function FloatingWindowHeader({
         >
             {/* Finom felső fényvisszaverődés */}
             <div
-                className="
+                className="                    
                     pointer-events-none
                     absolute
                     inset-x-4
@@ -154,7 +155,6 @@ export function FloatingWindowHeader({
                 <div className="flex min-w-0 flex-col justify-center">
                     <span
                         className="
-                            select-none
                             truncate
                             text-[10px]
                             font-semibold
@@ -170,7 +170,6 @@ export function FloatingWindowHeader({
 
                     <span
                         className="
-                            select-none
                             text-[8px]
                             font-medium
                             uppercase
@@ -185,48 +184,6 @@ export function FloatingWindowHeader({
 
             {/* Jobb oldali vezérlőgombok */}
             <div className="flex items-center gap-1.5">
-                <button
-                    type="button"
-                    aria-label="Close floating window"
-                    title="Close window"
-                    className="
-                        group
-                        flex
-                        h-8
-                        w-8
-                        shrink-0
-                        items-center
-                        justify-center
-                        rounded-lg
-                        border
-                        border-slate-500/40
-                        bg-gradient-to-b
-                        from-slate-600/80
-                        to-slate-900
-                        text-slate-300
-                        shadow-[0_3px_5px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.12),inset_0_-1px_0_rgba(0,0,0,0.7)]
-                        transition-all
-                        duration-150
-                        hover:border-red-400/50
-                        hover:from-red-500/30
-                        hover:to-red-950/80
-                        hover:text-red-200
-                        hover:shadow-[0_0_12px_rgba(239,68,68,0.18),inset_0_1px_0_rgba(255,255,255,0.12)]
-                        active:translate-y-px
-                        active:shadow-[inset_0_2px_5px_rgba(0,0,0,0.7)]
-                    "
-                    onPointerDown={(event) => {
-                        event.stopPropagation();
-                    }}
-                    onClick={(event) => {
-                        event.stopPropagation();
-                        onClose();
-                    }}
-                >
-                    <span className="text-lg leading-none transition-transform duration-150 group-hover:scale-110">
-                        ×
-                    </span>
-                </button>
                 <button
                     type="button"
                     aria-label={
@@ -308,6 +265,48 @@ export function FloatingWindowHeader({
                             />
                         </svg>
                     )}
+                </button>
+                <button
+                    type="button"
+                    aria-label="Close floating window"
+                    title="Close window"
+                    className="
+                        group
+                        flex
+                        h-8
+                        w-8
+                        shrink-0
+                        items-center
+                        justify-center
+                        rounded-lg
+                        border
+                        border-slate-500/40
+                        bg-gradient-to-b
+                        from-slate-600/80
+                        to-slate-900
+                        text-slate-300
+                        shadow-[0_3px_5px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.12),inset_0_-1px_0_rgba(0,0,0,0.7)]
+                        transition-all
+                        duration-150
+                        hover:border-red-400/50
+                        hover:from-red-500/30
+                        hover:to-red-950/80
+                        hover:text-red-200
+                        hover:shadow-[0_0_12px_rgba(239,68,68,0.18),inset_0_1px_0_rgba(255,255,255,0.12)]
+                        active:translate-y-px
+                        active:shadow-[inset_0_2px_5px_rgba(0,0,0,0.7)]
+                    "
+                    onPointerDown={(event) => {
+                        event.stopPropagation();
+                    }}
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        onClose();
+                    }}
+                >
+                    <span className="text-lg leading-none transition-transform duration-150 group-hover:scale-110">
+                        ×
+                    </span>
                 </button>
             </div>
         </div>

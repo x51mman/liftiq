@@ -16,3 +16,19 @@ body,
 body {
     overflow: hidden;
 }
+
+#root {
+    user-select: none;
+}
+
+/* Kifejezetten kijelölhető szövegek */
+.selectable-text {
+    user-select: text;
+}
+
+/* Szerkeszthető mezők */
+input,
+textarea,
+[contenteditable="true"] {
+    user-select: text;
+}
