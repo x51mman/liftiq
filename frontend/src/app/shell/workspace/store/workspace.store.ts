@@ -149,7 +149,7 @@ interface WorkspaceStore
 }
 
 export const useWorkspaceStore =
-    create<WorkspaceStore>((set) => ({
+    create<WorkspaceStore>((set, get) => ({
 
         viewportSize: {
             width: 0,
@@ -577,21 +577,33 @@ export const useWorkspaceStore =
                 };
             }),
 
-        showDockPreview: (
-            targetPanelId,
-            position,
-        ) =>
+        showDockPreview: (targetPanelId, position) => {
+            const current = get().dockPreview;
+
+            if (
+                current?.targetPanelId === targetPanelId &&
+                current.position === position
+            ) {
+                return;
+            }
+
             set(
                 executeShowDockPreviewCommand(
                     targetPanelId,
                     position,
                 ),
-            ),
+            );
+        },
 
-        hideDockPreview: () =>
+        hideDockPreview: () => {
+            if (get().dockPreview === null) {
+                return;
+            }
+
             set(
                 executeHideDockPreviewCommand(),
-            ),
+            );
+        },
 
         focusPanel: (
             panelId,

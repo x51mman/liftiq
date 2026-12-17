@@ -7,8 +7,8 @@ import {
 } from "react";
 
 import type { PointerEvent as ReactPointerEvent } from "react";
-import type { FloatingWindowModel } from "@model";
-import type { FloatingWindowPlacement, FloatingWindowResizeDirection } from "../engine";
+import type { FloatingWindowModel, DockPreviewPosition, PanelId } from "@model";
+import type { FloatingWindowPlacement, FloatingWindowResizeDirection, } from "../engine";
 
 import { useWorkspaceStore } from "../store";
 import { LayoutRenderer } from "./LayoutRenderer";
@@ -47,12 +47,13 @@ type ResizeState = {
 };
 
 type DockPreviewKey = {
-    targetPanelId: string;
-    position: string;
+    targetPanelId: PanelId;
+    position: DockPreviewPosition;
 };
 
 const HEADER_EDGE_THRESHOLD = 12;
 const DRAG_THRESHOLD = 5;
+const DOCK_PREVIEW_DELAY = 200;
 
 const RESIZE_HANDLES: {
     direction: FloatingWindowResizeDirection;
@@ -251,6 +252,11 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
 
     const lastPreviewRef = useRef<DockPreviewKey | null>(null);
 
+    const isPreviewVisibleRef = useRef(false);
+
+    const dockPreviewTimeoutRef =
+        useRef<ReturnType<typeof setTimeout> | null>(null);
+
     useEffect(() => {
         nodeRef.current = node;
         viewportSizeRef.current = viewportSize;
@@ -414,7 +420,14 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
     );
 
     const clearDockPreview = useCallback(() => {
+        if (dockPreviewTimeoutRef.current !== null) {
+            clearTimeout(dockPreviewTimeoutRef.current);
+            dockPreviewTimeoutRef.current = null;
+        }
+
         lastPreviewRef.current = null;
+        isPreviewVisibleRef.current = false;
+
         hideDockPreview();
     }, [hideDockPreview]);
 
@@ -562,6 +575,7 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
             if (!isSimpleWindow || simplePanelId === null) {
                 return;
             }
+
             // Az egyszerű ablak saját paneljét kizárjuk a célok közül.
             const targetPanelId = findPanelUnderPointer(
                 event.clientX,
@@ -595,6 +609,16 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                 event.clientY,
             );
 
+            // A panel középső része nem dockolható.
+            if (position === null) {
+                if (lastPreviewRef.current !== null) {
+                    clearDockPreview();
+                }
+
+                return;
+            }
+
+            // Ha ugyanabban a zónában vagyunk, nem indítunk új időzítőt.
             if (
                 lastPreviewRef.current?.targetPanelId === targetPanelId &&
                 lastPreviewRef.current.position === position
@@ -602,12 +626,42 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                 return;
             }
 
+            const wasVisible = isPreviewVisibleRef.current;
+
+            if (wasVisible) {
+                // A preview már látható: azonnali zónaváltás.
+                lastPreviewRef.current = {
+                    targetPanelId,
+                    position,
+                };
+
+                showDockPreview(targetPanelId, position);
+                return;
+            }
+
+            // A preview még nem látható: korábbi időzítő törlése.
+            clearDockPreview();
+
             lastPreviewRef.current = {
                 targetPanelId,
                 position,
             };
 
-            showDockPreview(targetPanelId, position);
+            dockPreviewTimeoutRef.current = setTimeout(() => {
+                const currentPreview = lastPreviewRef.current;
+
+                if (
+                    currentPreview?.targetPanelId !== targetPanelId ||
+                    currentPreview.position !== position
+                ) {
+                    return;
+                }
+
+                dockPreviewTimeoutRef.current = null;
+                isPreviewVisibleRef.current = true;
+
+                showDockPreview(targetPanelId, position);
+            }, DOCK_PREVIEW_DELAY);
         },
         [
             activateFloatingWindow,
@@ -770,6 +824,10 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                 resizeRafRef.current = null;
             }
 
+            if (dockPreviewTimeoutRef.current !== null) {
+                clearTimeout(dockPreviewTimeoutRef.current);
+                dockPreviewTimeoutRef.current = null;
+            }
             lastPreviewRef.current = null;
             resizeRef.current = INITIAL_RESIZE_STATE;
             nextResizePlacementRef.current = null;

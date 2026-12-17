@@ -3,7 +3,6 @@ import type {
 } from "@model";
 
 export function executeHideDockPreviewCommand(
-    // state: WorkspaceState,
 ): Partial<WorkspaceState> {
 
     return {

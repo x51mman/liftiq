@@ -6,87 +6,70 @@ export function calculateDockPosition(
     rect: DOMRect,
     x: number,
     y: number,
-): DockPreviewPosition {
+): DockPreviewPosition | null {
+    const localX = x - rect.left;
+    const localY = y - rect.top;
 
-    const localX =
-        x - rect.left;
-
-    const localY =
-        y - rect.top;
-
-    const width =
-        rect.width;
-
-    const height =
-        rect.height;
-
-    const centerMarginX =
-        width * 0.25;
-
-    const centerMarginY =
-        height * 0.25;
-
-    const inCenterX =
-
-        localX > centerMarginX &&
-        localX < width - centerMarginX;
-
-    const inCenterY =
-
-        localY > centerMarginY &&
-        localY < height - centerMarginY;
+    const width = rect.width;
+    const height = rect.height;
 
     if (
-        inCenterX &&
-        inCenterY
+        localX < 0 ||
+        localX > width ||
+        localY < 0 ||
+        localY > height
     ) {
-        return "tab";
+        return null;
     }
 
-    const leftDistance =
-        localX;
+    const edgeX = Math.min(
+        Math.max(width * 0.2, 24),
+        80,
+        width * 0.4,
+    );
 
-    const rightDistance =
-        width - localX;
+    const edgeY = Math.min(
+        Math.max(height * 0.2, 24),
+        80,
+        height * 0.4,
+    );
 
-    const topDistance =
-        localY;
-
-    const bottomDistance =
-        height - localY;
-
-    const minDistance =
-        Math.min(
-
-            leftDistance,
-
-            rightDistance,
-
-            topDistance,
-
-            bottomDistance,
-        );
+    const inLeft = localX <= edgeX;
+    const inRight = localX >= width - edgeX;
+    const inTop = localY <= edgeY;
+    const inBottom = localY >= height - edgeY;
 
     if (
-        minDistance ===
-        leftDistance
+        !inLeft &&
+        !inRight &&
+        !inTop &&
+        !inBottom
     ) {
-        return "left";
+        return null;
     }
 
-    if (
-        minDistance ===
-        rightDistance
-    ) {
-        return "right";
+    let position: DockPreviewPosition | null = null;
+    let closestDistance = Infinity;
+
+    if (inLeft && localX < closestDistance) {
+        position = "left";
+        closestDistance = localX;
     }
 
-    if (
-        minDistance ===
-        topDistance
-    ) {
-        return "top";
+    if (inRight && width - localX < closestDistance) {
+        position = "right";
+        closestDistance = width - localX;
     }
 
-    return "bottom";
+    if (inTop && localY < closestDistance) {
+        position = "top";
+        closestDistance = localY;
+    }
+
+    if (inBottom && height - localY < closestDistance) {
+        position = "bottom";
+        closestDistance = height - localY;
+    }
+
+    return position;
 }

@@ -56,6 +56,7 @@ export function PanelHeader({
     return (
         <div
             ref={headerRef}
+            data-dock-target="tab"
             className={`
             flex
             h-10
@@ -102,6 +103,7 @@ export function PanelHeader({
             </div>
 
             <div
+                data-dock-ignore
                 className="
                 flex
                 shrink-0
