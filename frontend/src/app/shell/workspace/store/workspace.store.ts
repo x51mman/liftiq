@@ -117,6 +117,7 @@ interface WorkspaceStore
         sourcePanelId: PanelId,
         targetPanelId: PanelId,
         position: DockPreviewPosition,
+        insertionIndex: number | null,
     ): void;
 
     undockPanel(
@@ -131,6 +132,7 @@ interface WorkspaceStore
     showDockPreview(
         targetPanelId: PanelId,
         position: DockPreviewPosition,
+        insertionIndex: number | null,
     ): void;
 
     hideDockPreview(): void;
@@ -500,6 +502,7 @@ export const useWorkspaceStore =
             sourcePanelId,
             targetPanelId,
             position,
+            insertionIndex,
         ) =>
             set((state) => {
                 const result = executeDockPanelCommand(
@@ -507,6 +510,7 @@ export const useWorkspaceStore =
                     sourcePanelId,
                     targetPanelId,
                     position,
+                    insertionIndex,
                 );
 
                 if (result.windowId === null) {
@@ -577,12 +581,13 @@ export const useWorkspaceStore =
                 };
             }),
 
-        showDockPreview: (targetPanelId, position) => {
+        showDockPreview: (targetPanelId, position, insertionIndex) => {
             const current = get().dockPreview;
 
             if (
                 current?.targetPanelId === targetPanelId &&
-                current.position === position
+                current.position === position &&
+                current.insertionIndex === insertionIndex
             ) {
                 return;
             }
@@ -591,6 +596,7 @@ export const useWorkspaceStore =
                 executeShowDockPreviewCommand(
                     targetPanelId,
                     position,
+                    insertionIndex,
                 ),
             );
         },

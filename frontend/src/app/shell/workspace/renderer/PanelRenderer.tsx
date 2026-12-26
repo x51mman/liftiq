@@ -1,22 +1,12 @@
-import {
-    panelDefinitions,
-} from "../registry/panel.definitions";
+import type { PanelNode } from "../model/panel-layout.types";
 
-import type {
-    PanelNode,
-} from "../model/panel-layout.types";
+import { panelDefinitions } from "../registry/panel.definitions";
 
-import {
-    PanelSurface,
-} from "./PanelSurface";
+import { PanelSurface } from "./PanelSurface";
 
-import {
-    PanelFrame,
-} from "./PanelFrame";
+import { PanelFrame } from "./PanelFrame";
 
-import {
-    useWorkspaceStore,
-} from "../store";
+import { useWorkspaceStore } from "../store";
 
 type Props = {
     node: PanelNode;

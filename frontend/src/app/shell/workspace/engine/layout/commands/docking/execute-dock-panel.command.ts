@@ -22,6 +22,7 @@ export function executeDockPanelCommand(
     sourcePanelId: PanelId,
     targetPanelId: PanelId,
     position: DockPreviewPosition,
+    insertionIndex: number | null = null,
 ): Result {
     /*
      * 1. A forrásablak megkeresése.
@@ -75,6 +76,7 @@ export function executeDockPanelCommand(
         sourcePanelId,
         targetPanelId,
         position,
+        insertionIndex,
     );
 
     /*

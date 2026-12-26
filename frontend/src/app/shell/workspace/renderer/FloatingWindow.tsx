@@ -17,7 +17,14 @@ import { FloatingWindowHeader } from "./FloatingWindowHeader";
 import { findPanelUnderPointer } from "./find-panel-under-pointer";
 import { getPanelElement } from "./panel-dom-registry";
 import { calculateDockPosition } from "./calculate-dock-position";
-import { calculateFloatingWindowResize } from "../engine";
+import { PANEL_HEADER_HEIGHT } from "../constants";
+
+import { getPanelHeaderElement } from "./panel-header-dom-registry";
+import { getTabHeaderElement } from "./tab-header-dom-registry";
+import {
+    calculateTabInsertionIndex, findPanelContainerLocation,
+    calculateFloatingWindowResize,
+} from "../engine";
 
 type Props = {
     node: FloatingWindowModel;
@@ -49,11 +56,12 @@ type ResizeState = {
 type DockPreviewKey = {
     targetPanelId: PanelId;
     position: DockPreviewPosition;
+    insertionIndex: number | null;
 };
 
 const HEADER_EDGE_THRESHOLD = 12;
 const DRAG_THRESHOLD = 5;
-const DOCK_PREVIEW_DELAY = 200;
+const DOCK_PREVIEW_DELAY = 800;
 
 const RESIZE_HANDLES: {
     direction: FloatingWindowResizeDirection;
@@ -109,6 +117,20 @@ const INITIAL_RESIZE_STATE: ResizeState = {
     startPlacement: null,
     pointerId: null,
 };
+
+function getTabElements(
+    panelIds: PanelId[],
+): HTMLElement[] | null {
+    const elements = panelIds.map(
+        panelId => getTabHeaderElement(panelId),
+    );
+
+    if (elements.some(element => element === null)) {
+        return null;
+    }
+
+    return elements as HTMLElement[];
+}
 
 export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
     const resizeFloatingWindow = useWorkspaceStore(
@@ -601,15 +623,104 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                 return;
             }
 
+            const layout =
+                useWorkspaceStore.getState().layout;
+
+            const targetWindow =
+                layout.floating.find(window =>
+                    findPanelContainerLocation(
+                        window.root,
+                        targetPanelId,
+                    ) !== null,
+                );
+
+            if (!targetWindow) {
+                clearDockPreview();
+                return;
+            }
+
+            const location =
+                findPanelContainerLocation(
+                    targetWindow.root,
+                    targetPanelId,
+                );
+
+            if (!location) {
+                clearDockPreview();
+                return;
+            }
+
+            let insertionIndex: number | null = null;
+            let isTabTarget = false;
+
+            if (location.container.type === "panel") {
+                const headerElement =
+                    getPanelHeaderElement(targetPanelId);
+
+                if (headerElement) {
+                    const headerRect =
+                        headerElement.getBoundingClientRect();
+
+                    if (
+                        event.clientY >= headerRect.top &&
+                        event.clientY <= headerRect.bottom &&
+                        event.clientX >= headerRect.left &&
+                        event.clientX <= headerRect.right
+                    ) {
+                        isTabTarget = true;
+
+                        insertionIndex =
+                            event.clientX <
+                                headerRect.left + headerRect.width / 2
+                                ? 0
+                                : 1;
+                    }
+                }
+            } else {
+                const tabElements =
+                    getTabElements(location.container.panelIds);
+
+                if (tabElements && tabElements.length > 0) {
+                    const firstRect =
+                        tabElements[0].getBoundingClientRect();
+
+                    const surfaceRect =
+                        targetElement.getBoundingClientRect();
+
+                    if (
+                        event.clientY >= firstRect.top &&
+                        event.clientY <= firstRect.bottom &&
+                        event.clientX >= surfaceRect.left &&
+                        event.clientX <= surfaceRect.right
+                    ) {
+                        isTabTarget = true;
+
+                        insertionIndex =
+                            calculateTabInsertionIndex(
+                                event.clientX,
+                                tabElements,
+                            );
+                    }
+                }
+            }
+
             const rect = targetElement.getBoundingClientRect();
 
-            const position = calculateDockPosition(
-                rect,
-                event.clientX,
-                event.clientY,
+            const bodyRect = new DOMRect(
+                rect.left,
+                rect.top + PANEL_HEADER_HEIGHT,
+                rect.width,
+                rect.height - PANEL_HEADER_HEIGHT,
             );
 
-            // A panel középső része nem dockolható.
+            const position: DockPreviewPosition | null = isTabTarget
+                ? "tab"
+                : calculateDockPosition(
+                    bodyRect,
+                    event.clientX,
+                    event.clientY,
+                );
+
             if (position === null) {
                 if (lastPreviewRef.current !== null) {
                     clearDockPreview();
@@ -618,41 +729,47 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                 return;
             }
 
-            // Ha ugyanabban a zónában vagyunk, nem indítunk új időzítőt.
+            const previewKey: DockPreviewKey = {
+                targetPanelId,
+                position,
+                insertionIndex: isTabTarget ? insertionIndex : null,
+            };
+
+            const previousPreview = lastPreviewRef.current;
+
             if (
-                lastPreviewRef.current?.targetPanelId === targetPanelId &&
-                lastPreviewRef.current.position === position
+                previousPreview?.targetPanelId === previewKey.targetPanelId &&
+                previousPreview.position === previewKey.position &&
+                previousPreview.insertionIndex === previewKey.insertionIndex
             ) {
                 return;
             }
 
-            const wasVisible = isPreviewVisibleRef.current;
+            // Ha a preview már látható, az új pozíció azonnal megjelenik.
+            if (isPreviewVisibleRef.current) {
+                lastPreviewRef.current = previewKey;
 
-            if (wasVisible) {
-                // A preview már látható: azonnali zónaváltás.
-                lastPreviewRef.current = {
-                    targetPanelId,
-                    position,
-                };
+                showDockPreview(
+                    previewKey.targetPanelId,
+                    previewKey.position,
+                    previewKey.insertionIndex,
+                );
 
-                showDockPreview(targetPanelId, position);
                 return;
             }
 
-            // A preview még nem látható: korábbi időzítő törlése.
+            // Ha még nem látható, indul a késleltetés.
             clearDockPreview();
 
-            lastPreviewRef.current = {
-                targetPanelId,
-                position,
-            };
+            lastPreviewRef.current = previewKey;
 
             dockPreviewTimeoutRef.current = setTimeout(() => {
                 const currentPreview = lastPreviewRef.current;
 
                 if (
-                    currentPreview?.targetPanelId !== targetPanelId ||
-                    currentPreview.position !== position
+                    currentPreview?.targetPanelId !== previewKey.targetPanelId ||
+                    currentPreview.position !== previewKey.position ||
+                    currentPreview.insertionIndex !== previewKey.insertionIndex
                 ) {
                     return;
                 }
@@ -660,7 +777,11 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                 dockPreviewTimeoutRef.current = null;
                 isPreviewVisibleRef.current = true;
 
-                showDockPreview(targetPanelId, position);
+                showDockPreview(
+                    previewKey.targetPanelId,
+                    previewKey.position,
+                    previewKey.insertionIndex,
+                );
             }, DOCK_PREVIEW_DELAY);
         },
         [
@@ -761,6 +882,7 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                         simplePanelId,
                         preview.targetPanelId,
                         preview.position,
+                        preview.insertionIndex,
                     );
                 }
             }

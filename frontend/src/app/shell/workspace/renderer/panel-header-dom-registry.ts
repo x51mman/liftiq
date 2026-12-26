@@ -17,8 +17,20 @@ export function registerPanelHeaderElement(
 
 export function unregisterPanelHeaderElement(
     panelId: PanelId,
+    element: HTMLElement,
 ): void {
-    panelHeaderElements.delete(panelId);
+    /*
+     * Csak akkor törlünk, ha még mindig ez az elem
+     * van regisztrálva ehhez a panelhez.
+     *
+     * Áthelyezéskor az új elem már regisztrálhatott,
+     * miközben a régi komponens még nem iratkozott le.
+     * Ilyenkor a régi leiratkozása nem törölheti
+     * az új regisztrációt.
+     */
+    if (panelHeaderElements.get(panelId) === element) {
+        panelHeaderElements.delete(panelId);
+    }
 }
 
 export function getPanelHeaderElement(

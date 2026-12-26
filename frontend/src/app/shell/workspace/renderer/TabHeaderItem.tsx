@@ -8,9 +8,9 @@ import type {
 } from "../model";
 
 import {
-    registerPanelHeaderElement,
-    unregisterPanelHeaderElement,
-} from "./panel-header-dom-registry";
+    registerTabHeaderElement,
+    unregisterTabHeaderElement,
+} from "./tab-header-dom-registry";
 
 type Props = {
     panelId: PanelId;
@@ -29,24 +29,16 @@ export function TabHeaderItem({
 
     useEffect(() => {
 
-        const element =
-            ref.current;
+        const element = ref.current;
 
         if (!element) {
             return;
         }
 
-        registerPanelHeaderElement(
-            panelId,
-            element,
-        );
+        registerTabHeaderElement(panelId, element);
 
         return () => {
-
-            unregisterPanelHeaderElement(
-                panelId,
-            );
-
+            unregisterTabHeaderElement(panelId, element);
         };
 
     }, [

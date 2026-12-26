@@ -32,23 +32,16 @@ export function PanelSurface({
 
     useEffect(() => {
 
-        const element =
-            ref.current;
+        const element = ref.current;
 
         if (!element) {
             return;
         }
 
-        registerPanelElement(
-            panelId,
-            element,
-        );
+        registerPanelElement(panelId, element);
 
         return () => {
-
-            unregisterPanelElement(
-                panelId,
-            );
+            unregisterPanelElement(panelId, element);
         };
 
     }, [panelId]);

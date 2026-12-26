@@ -20,13 +20,12 @@ export function insertPanelAsTab(
     root: LayoutNode,
     sourcePanelId: PanelId,
     targetPanelId: PanelId,
+    insertionIndex: number | null = null,
 ): LayoutNode {
-
-    const target =
-        findPanelContainerLocation(
-            root,
-            targetPanelId,
-        );
+    const target = findPanelContainerLocation(
+        root,
+        targetPanelId,
+    );
 
     if (!target) {
         return root;
@@ -36,28 +35,27 @@ export function insertPanelAsTab(
         root,
         target.container.id,
         (node) => {
-
             switch (node.type) {
-
-                case "panel":
+                case "panel": {
+                    const panelIds =
+                        insertionIndex === 0
+                            ? [sourcePanelId, node.panelId]
+                            : [node.panelId, sourcePanelId];
 
                     return createTabsNode(
-                        [
-                            node.panelId,
-                            sourcePanelId,
-                        ],
+                        panelIds,
                         sourcePanelId,
                     );
+                }
 
                 case "tabs":
-
                     return addPanelToTabsNode(
                         node,
                         sourcePanelId,
+                        insertionIndex,
                     );
 
                 default:
-
                     return node;
             }
         },

@@ -3,18 +3,15 @@ import {
     useRef,
 } from "react";
 
-import {
-    panelDefinitions,
-} from "../registry";
+import type { PanelId } from "../model";
 
-import type {
-    PanelId,
-} from "../model";
+import { panelDefinitions } from "../registry";
 
 import {
-    registerPanelHeaderElement,
-    unregisterPanelHeaderElement,
+    registerPanelHeaderElement, unregisterPanelHeaderElement,
 } from "./panel-header-dom-registry";
+
+import { PANEL_HEADER_HEIGHT } from "../constants";
 
 type Props = {
     panelId: PanelId;
@@ -41,7 +38,7 @@ export function PanelHeader({
         registerPanelHeaderElement(panelId, element);
 
         return () => {
-            unregisterPanelHeaderElement(panelId);
+            unregisterPanelHeaderElement(panelId, element);
         };
     }, [panelId]);
 
@@ -57,9 +54,9 @@ export function PanelHeader({
         <div
             ref={headerRef}
             data-dock-target="tab"
+            style={{ height: PANEL_HEADER_HEIGHT }}
             className={`
             flex
-            h-10
             shrink-0
             items-center
             justify-between

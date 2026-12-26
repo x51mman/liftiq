@@ -10,10 +10,7 @@ export type DockPreviewPosition =
     | "bottom";
 
 export interface DockPreviewState {
-
-    targetPanelId:
-    PanelId;
-
-    position:
-    DockPreviewPosition;
+    targetPanelId: PanelId;
+    position: DockPreviewPosition;
+    insertionIndex: number | null;
 }

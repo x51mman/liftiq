@@ -26,36 +26,32 @@ export function dockPanelIntoContainer(
     sourcePanelId: PanelId,
     targetPanelId: PanelId,
     position: DockPreviewPosition,
+    insertionIndex: number | null = null,
 ): LayoutNode {
-
     if (position === "tab") {
-
         return insertPanelAsTab(
             root,
             sourcePanelId,
             targetPanelId,
+            insertionIndex,
         );
     }
 
-    const targetLocation =
-        findPanelContainerLocation(
-            root,
-            targetPanelId,
-        );
+    const targetLocation = findPanelContainerLocation(
+        root,
+        targetPanelId,
+    );
 
     if (!targetLocation) {
         return root;
     }
 
-    const sourceNode =
-        createPanelNode(
-            sourcePanelId,
-        );
+    const sourceNode = createPanelNode(sourcePanelId);
 
     return replaceLayoutNode(
         root,
         targetLocation.container.id,
-        node =>
+        (node) =>
             createDockedSplitNode(
                 node,
                 sourceNode,
