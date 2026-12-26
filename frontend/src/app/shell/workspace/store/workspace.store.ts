@@ -514,9 +514,7 @@ export const useWorkspaceStore =
                 );
 
                 if (result.windowId === null) {
-                    return {
-                        layout: result.layout,
-                    };
+                    return {};
                 }
 
                 const activation =

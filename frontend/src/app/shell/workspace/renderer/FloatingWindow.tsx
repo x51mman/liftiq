@@ -279,6 +279,8 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
     const dockPreviewTimeoutRef =
         useRef<ReturnType<typeof setTimeout> | null>(null);
 
+    const pointerCaptureElementRef = useRef<HTMLElement | null>(null);
+
     useEffect(() => {
         nodeRef.current = node;
         viewportSizeRef.current = viewportSize;
@@ -350,6 +352,18 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
 
     const handleResizePointerMove = useCallback(
         (event: PointerEvent) => {
+            const hasActiveResize =
+                resizeRef.current.direction !== null;
+
+            if (
+                hasActiveResize &&
+                event.pointerType === "mouse" &&
+                (event.buttons & 1) === 0
+            ) {
+                handleResizePointerUpRef.current?.(event);
+                return;
+            }
+
             const resize = resizeRef.current;
 
             if (
@@ -389,10 +403,10 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                 return;
             }
 
-            const finalPlacement = getResizePlacement(
-                event.clientX,
-                event.clientY,
-            );
+            const finalPlacement =
+                event.type === "pointerup"
+                    ? getResizePlacement(event.clientX, event.clientY)
+                    : null;
 
             window.removeEventListener(
                 "pointermove",
@@ -461,8 +475,28 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
      * egyáltalán nem fut le.
      */
 
+    const handlePointerEndRef =
+        useRef<((event: PointerEvent) => void) | null>(null);
+
     const handlePointerMove = useCallback(
         (event: PointerEvent) => {
+            /*
+            * Ha a bal gomb már nincs lenyomva, a pointerup
+            * esemény elveszett (pl. böngészőmenü nyelte el).
+            * Ilyenkor megszakítjuk a drag-et, dockolás nélkül.
+            */
+            const hasActiveDrag =
+                dragRef.current.isDragging ||
+                pendingDragRef.current !== null;
+
+            if (
+                hasActiveDrag &&
+                event.pointerType === "mouse" &&
+                (event.buttons & 1) === 0
+            ) {
+                handlePointerEndRef.current?.(event);
+                return;
+            }
             /*
              * Maximalizált ablaknál először csak azt figyeljük,
              * hogy a kurzor elmozdult-e a drag küszöbön túl.
@@ -534,15 +568,19 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                         handlePointerMove,
                     );
 
-                    window.removeEventListener(
-                        "pointerup",
-                        handlePointerUp,
-                    );
+                    const handlePointerEnd = handlePointerEndRef.current;
 
-                    window.removeEventListener(
-                        "pointercancel",
-                        handlePointerUp,
-                    );
+                    if (handlePointerEnd) {
+                        window.removeEventListener(
+                            "pointerup",
+                            handlePointerEnd,
+                        );
+
+                        window.removeEventListener(
+                            "pointercancel",
+                            handlePointerEnd,
+                        );
+                    }
 
                     return;
                 }
@@ -626,24 +664,20 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
             const layout =
                 useWorkspaceStore.getState().layout;
 
-            const targetWindow =
-                layout.floating.find(window =>
-                    findPanelContainerLocation(
-                        window.root,
-                        targetPanelId,
-                    ) !== null,
-                );
+            let location: ReturnType<
+                typeof findPanelContainerLocation
+            > = null;
 
-            if (!targetWindow) {
-                clearDockPreview();
-                return;
-            }
-
-            const location =
-                findPanelContainerLocation(
-                    targetWindow.root,
+            for (const window of layout.floating) {
+                location = findPanelContainerLocation(
+                    window.root,
                     targetPanelId,
                 );
+
+                if (location) {
+                    break;
+                }
+            }
 
             if (!location) {
                 clearDockPreview();
@@ -796,14 +830,27 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
         ],
     );
 
+    const handlePointerMoveRef = useRef(handlePointerMove);
+    const handleResizePointerMoveRef = useRef(handleResizePointerMove);
+    const handleResizePointerUpRef = useRef(handleResizePointerUp);
+    const cancelHeaderHideTimeoutRef = useRef(cancelHeaderHideTimeout);
+
     /*
      * A drag befejezésekor feldolgozzuk az utolsó pozíciót,
      * majd egyszerű ablak esetén végrehajtjuk a dockolást,
      * ha van érvényes előnézet.
      */
-    const handlePointerUp = useCallback(
+    const handlePointerEnd = useCallback(
         (event: PointerEvent) => {
+
             const drag = dragRef.current;
+
+            const capturedElement = pointerCaptureElementRef.current;
+
+            if (capturedElement?.hasPointerCapture(event.pointerId)) {
+                capturedElement.releasePointerCapture(event.pointerId);
+                pointerCaptureElementRef.current = null;
+            }
 
             const pendingDrag = pendingDragRef.current;
 
@@ -820,12 +867,12 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
 
                 window.removeEventListener(
                     "pointerup",
-                    handlePointerUp,
+                    handlePointerEnd,
                 );
 
                 window.removeEventListener(
                     "pointercancel",
-                    handlePointerUp,
+                    handlePointerEnd,
                 );
 
                 return;
@@ -847,12 +894,12 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
 
             window.removeEventListener(
                 "pointerup",
-                handlePointerUp,
+                handlePointerEnd,
             );
 
             window.removeEventListener(
                 "pointercancel",
-                handlePointerUp,
+                handlePointerEnd,
             );
 
             if (rafRef.current !== null) {
@@ -873,7 +920,11 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                 nextPositionRef.current = null;
             }
 
-            if (isSimpleWindow && simplePanelId !== null) {
+            if (
+                event.type === "pointerup" &&
+                isSimpleWindow &&
+                simplePanelId !== null
+            ) {
                 const preview =
                     useWorkspaceStore.getState().dockPreview;
 
@@ -899,6 +950,22 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
         ],
     );
 
+    useEffect(() => {
+        handlePointerMoveRef.current = handlePointerMove;
+        handlePointerEndRef.current = handlePointerEnd;
+
+        handleResizePointerMoveRef.current = handleResizePointerMove;
+        handleResizePointerUpRef.current = handleResizePointerUp;
+
+        cancelHeaderHideTimeoutRef.current = cancelHeaderHideTimeout;
+    }, [
+        handlePointerMove,
+        handlePointerEnd,
+        handleResizePointerMove,
+        handleResizePointerUp,
+        cancelHeaderHideTimeout,
+    ]);
+
     /*
      * Ha a komponens megszűnik drag közben, a globális
      * eseménykezelőket és a függőben lévő frame-et is
@@ -908,23 +975,23 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
         return () => {
             window.removeEventListener(
                 "pointermove",
-                handlePointerMove,
+                handlePointerMoveRef.current,
             );
 
-            window.removeEventListener(
-                "pointerup",
-                handlePointerUp,
-            );
+            const handlePointerEnd = handlePointerEndRef.current;
 
-            window.removeEventListener(
-                "pointercancel",
-                handlePointerUp,
-            );
+            if (handlePointerEnd) {
+                window.removeEventListener("pointerup", handlePointerEnd);
+                window.removeEventListener("pointercancel", handlePointerEnd);
+            }
 
             window.removeEventListener(
                 "pointermove",
-                handleResizePointerMove,
+                handleResizePointerMoveRef.current,
             );
+
+            const handleResizePointerUp =
+                handleResizePointerUpRef.current;
 
             window.removeEventListener(
                 "pointerup",
@@ -956,16 +1023,10 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
             dragRef.current = INITIAL_DRAG_STATE;
             pendingDragRef.current = null;
             nextPositionRef.current = null;
-            cancelHeaderHideTimeout();
+            cancelHeaderHideTimeoutRef.current?.();
         };
     },
-        [
-            cancelHeaderHideTimeout,
-            handlePointerMove,
-            handlePointerUp,
-            handleResizePointerMove,
-            handleResizePointerUp,
-        ]
+        []
     );
 
     const isResizeHandleHighlighted = (
@@ -1079,7 +1140,7 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                 return;
             }
 
-            event.preventDefault()
+            event.preventDefault();
             event.stopPropagation();
 
             activateFloatingWindow(nodeRef.current.id);
@@ -1117,6 +1178,10 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                 };
             }
 
+            event.currentTarget.setPointerCapture(event.pointerId);
+
+            pointerCaptureElementRef.current = event.currentTarget;
+
             window.addEventListener(
                 "pointermove",
                 handlePointerMove,
@@ -1124,19 +1189,19 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
 
             window.addEventListener(
                 "pointerup",
-                handlePointerUp,
+                handlePointerEnd,
             );
 
             window.addEventListener(
                 "pointercancel",
-                handlePointerUp,
+                handlePointerEnd,
             );
         },
         [
             activateFloatingWindow,
             clearDockPreview,
             handlePointerMove,
-            handlePointerUp,
+            handlePointerEnd,
             isSimpleWindow,
             showWindowHeader,
         ],

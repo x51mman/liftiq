@@ -30,20 +30,20 @@ export function DockPreviewOverlay({ preview }: Props) {
         preview.position,
     );
 
-    const targetWindow = layout.floating.find(
-        (window) =>
-            findPanelContainerLocation(
-                window.root,
-                preview.targetPanelId,
-            ) !== null,
-    );
+    let location: ReturnType<
+        typeof findPanelContainerLocation
+    > = null;
 
-    const location = targetWindow
-        ? findPanelContainerLocation(
-            targetWindow.root,
+    for (const window of layout.floating) {
+        location = findPanelContainerLocation(
+            window.root,
             preview.targetPanelId,
-        )
-        : null;
+        );
+
+        if (location) {
+            break;
+        }
+    }
 
     const tabElements =
         preview.position === "tab" &&
@@ -93,8 +93,8 @@ export function DockPreviewOverlay({ preview }: Props) {
 
             return {
                 left: preview.insertionIndex === 0
-                    ? headerRect.left + 4
-                    : headerRect.right - 4,
+                    ? headerRect.left
+                    : headerRect.right,
                 top: headerRect.top,
                 height: headerRect.height,
             };
@@ -110,6 +110,7 @@ export function DockPreviewOverlay({ preview }: Props) {
                 className="
                     fixed
                     pointer-events-none
+                    z-[9998]
                     border-2
                     border-cyan-500
                     bg-cyan-500/10
@@ -129,7 +130,7 @@ export function DockPreviewOverlay({ preview }: Props) {
                         fixed
                         pointer-events-none
                         z-[9999]
-                        w-[3px]
+                        w-[5px]
                         rounded-full
                         bg-cyan-400
                         shadow-[0_0_8px_rgba(34,211,238,0.9)]

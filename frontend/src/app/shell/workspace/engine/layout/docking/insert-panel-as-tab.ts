@@ -22,6 +22,10 @@ export function insertPanelAsTab(
     targetPanelId: PanelId,
     insertionIndex: number | null = null,
 ): LayoutNode {
+    if (sourcePanelId === targetPanelId) {
+        return root;
+    }
+
     const target = findPanelContainerLocation(
         root,
         targetPanelId,
@@ -38,7 +42,8 @@ export function insertPanelAsTab(
             switch (node.type) {
                 case "panel": {
                     const panelIds =
-                        insertionIndex === 0
+                        insertionIndex !== null &&
+                            insertionIndex <= 0
                             ? [sourcePanelId, node.panelId]
                             : [node.panelId, sourcePanelId];
 
