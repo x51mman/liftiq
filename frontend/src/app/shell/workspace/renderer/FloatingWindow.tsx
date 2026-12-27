@@ -281,6 +281,19 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
 
     const pointerCaptureElementRef = useRef<HTMLElement | null>(null);
 
+    const releasePointerCapture = useCallback(
+        (pointerId: number) => {
+            const element = pointerCaptureElementRef.current;
+
+            if (element?.hasPointerCapture(pointerId)) {
+                element.releasePointerCapture(pointerId);
+            }
+
+            pointerCaptureElementRef.current = null;
+        },
+        [],
+    );
+
     useEffect(() => {
         nodeRef.current = node;
         viewportSizeRef.current = viewportSize;
@@ -581,7 +594,7 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                             handlePointerEnd,
                         );
                     }
-
+                    releasePointerCapture(event.pointerId);
                     return;
                 }
 
@@ -827,6 +840,7 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
             showDockPreview,
             showWindowHeader,
             simplePanelId,
+            releasePointerCapture,
         ],
     );
 
@@ -844,15 +858,20 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
         (event: PointerEvent) => {
 
             const drag = dragRef.current;
+            const pendingDrag = pendingDragRef.current;
 
-            const capturedElement = pointerCaptureElementRef.current;
+            const isMatchingDrag =
+                drag.isDragging &&
+                drag.pointerId === event.pointerId;
 
-            if (capturedElement?.hasPointerCapture(event.pointerId)) {
-                capturedElement.releasePointerCapture(event.pointerId);
-                pointerCaptureElementRef.current = null;
+            const isMatchingPendingDrag =
+                pendingDrag?.pointerId === event.pointerId;
+
+            if (!isMatchingDrag && !isMatchingPendingDrag) {
+                return;
             }
 
-            const pendingDrag = pendingDragRef.current;
+            releasePointerCapture(event.pointerId);
 
             if (
                 pendingDrag &&
@@ -947,6 +966,7 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
             isSimpleWindow,
             moveFloatingWindow,
             simplePanelId,
+            releasePointerCapture,
         ],
     );
 
