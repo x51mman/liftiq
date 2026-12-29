@@ -11,34 +11,42 @@ export function updateTabsNode(
     ) => TabsNode,
 ): LayoutNode {
 
-    if (
-        root.type === "tabs" &&
-        root.id === tabsId
-    ) {
-        return updater(root);
-    }
-
     switch (root.type) {
 
         case "panel":
             return root;
 
         case "tabs":
-            return root;
+            return root.id === tabsId
+                ? updater(root)
+                : root;
 
-        case "split":
+        case "split": {
+            let hasChanged = false;
+
+            const children = root.children.map(child => {
+                const nextChild = updateTabsNode(
+                    child,
+                    tabsId,
+                    updater,
+                );
+
+                if (nextChild !== child) {
+                    hasChanged = true;
+                }
+
+                return nextChild;
+            });
+
+            if (!hasChanged) {
+                return root;
+            }
+
             return {
                 ...root,
-                children:
-                    root.children.map(
-                        (child) =>
-                            updateTabsNode(
-                                child,
-                                tabsId,
-                                updater,
-                            ),
-                    ),
+                children,
             };
+        }
 
         default:
             return root;

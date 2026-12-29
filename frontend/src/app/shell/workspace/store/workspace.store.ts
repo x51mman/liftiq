@@ -25,7 +25,7 @@ import {
     executeShowDockPreviewCommand, executeDockPanelCommand, executeUndockPanelCommand,
     executeOpenPanelCommand, executeFocusPanelCommand, executeReconcileFloatingWindowsCommand,
     executeMaximizeFloatingWindowCommand, executeRestoreFloatingWindowCommand,
-    executeBeginDragFloatingWindowCommand,
+    executeBeginDragFloatingWindowCommand, executeReorderTabCommand,
 } from "../engine";
 
 import type { FloatingWindowPlacement } from "../engine";
@@ -127,6 +127,12 @@ interface WorkspaceStore
     activeTab(
         tabsId: string,
         panelId: PanelId,
+    ): void;
+
+    reorderTab(
+        tabsId: string,
+        sourcePanelId: PanelId,
+        insertionIndex: number,
     ): void;
 
     showDockPreview(
@@ -576,6 +582,30 @@ export const useWorkspaceStore =
 
                     activePanelId:
                         panelId,
+                };
+            }),
+
+        reorderTab: (
+            tabsId,
+            sourcePanelId,
+            insertionIndex,
+        ) =>
+            set((state) => {
+
+                const result =
+                    executeReorderTabCommand(
+                        state.layout,
+                        tabsId,
+                        sourcePanelId,
+                        insertionIndex,
+                    );
+
+                if (result.layout === state.layout) {
+                    return state;
+                }
+
+                return {
+                    layout: result.layout,
                 };
             }),
 
