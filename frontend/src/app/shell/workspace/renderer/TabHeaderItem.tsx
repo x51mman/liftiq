@@ -1,11 +1,6 @@
-import {
-    useEffect,
-    useRef,
-} from "react";
+import { useEffect, useRef } from "react";
 
-import type {
-    PanelId,
-} from "../model";
+import type { PanelId } from "../model";
 
 import {
     registerTabHeaderElement,
@@ -15,11 +10,13 @@ import {
 type Props = {
     panelId: PanelId;
     children: React.ReactNode;
+    shiftX?: number;
 };
 
 export function TabHeaderItem({
     panelId,
     children,
+    shiftX = 0,
 }: Props) {
 
     const ref =
@@ -48,11 +45,17 @@ export function TabHeaderItem({
     return (
         <div
             ref={ref}
+            style={{
+                transform: `translateX(${shiftX}px)`,
+            }}
             className="
                 flex
                 shrink-0
                 items-center
                 whitespace-nowrap
+                transition-transform
+                duration-150
+                ease-out
             "
         >
             {children}

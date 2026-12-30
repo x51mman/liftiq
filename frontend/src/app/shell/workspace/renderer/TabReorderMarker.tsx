@@ -63,9 +63,6 @@ export function TabReorderMarker({
                 rounded-full
                 bg-cyan-400
                 shadow-[0_0_8px_rgba(34,211,238,0.9)]
-                transition-[left,top,height]
-                duration-100
-                ease-out
             "
             style={{
                 left: marker.left - 1.5,

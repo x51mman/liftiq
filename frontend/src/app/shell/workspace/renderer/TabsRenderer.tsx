@@ -2,7 +2,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 
 import type { TabsNode, PanelId } from "../model";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useContext } from "react";
 
 import { panelDefinitions } from "../registry/panel.definitions";
 
@@ -12,11 +12,19 @@ import { TabsSurface } from "./TabsSurface";
 
 import { TabHeaderItem } from "./TabHeaderItem";
 
-import { calculateTabInsertionIndex } from "../engine";
+import { TabsHeader } from "./TabsHeader";
+
+import {
+    calculateTabInsertionIndexFromMidpoints, calculateTabShiftX,
+} from "../engine/layout/tabs";
 
 import { getTabHeaderElement } from "./tab-header-dom-registry";
 
 import { TabReorderMarker } from "./TabReorderMarker";
+
+import { TabDragPreviewOverlay } from "./TabDragPreviewOverlay";
+
+import { TabDragContext } from "./tab-drag-context";
 
 type TabDragState = {
     pointerId: number;
@@ -25,6 +33,26 @@ type TabDragState = {
     startY: number;
     isDragging: boolean;
     insertionIndex: number | null;
+    remainingMidpoints: number[] | null;
+    sourceIndex: number | null;
+    sourceWidth: number | null;
+    sourceTop: number | null;
+    sourceHeight: number | null;
+    pointerOffsetX: number | null;
+    pointerOffsetY: number | null;
+};
+
+type TabDragPreview = {
+    sourcePanelId: PanelId;
+    sourceIndex: number;
+    sourceWidth: number;
+    sourceTop: number;
+    sourceHeight: number;
+    insertionIndex: number;
+    pointerX: number;
+    pointerY: number;
+    pointerOffsetX: number;
+    pointerOffsetY: number;
 };
 
 const TAB_DRAG_THRESHOLD = 5;
@@ -37,11 +65,13 @@ export function TabsRenderer({
     node,
 }: Props) {
 
-    const [insertionIndex, setInsertionIndex] = useState<number | null>(null);
+    const [dragPreview, setDragPreview] = useState<TabDragPreview | null>(null);
 
     const tabDragRef = useRef<TabDragState | null>(null);
 
     const pointerCaptureElementRef = useRef<HTMLElement | null>(null);
+
+    const setHeaderSuppressed = useContext(TabDragContext);
 
     const activeTab = useWorkspaceStore(
         state => state.activeTab,
@@ -92,7 +122,9 @@ export function TabsRenderer({
 
         tabDragRef.current = null;
 
-        setInsertionIndex(null);
+        setHeaderSuppressed(false);
+
+        setDragPreview(null);
 
         if (
             shouldReorder &&
@@ -115,7 +147,7 @@ export function TabsRenderer({
         }
 
         pointerCaptureElementRef.current = null;
-    }, [node.id, reorderTab]);
+    }, [node.id, reorderTab, setHeaderSuppressed]);
 
     const handleTabPointerDown = useCallback((
         event: ReactPointerEvent<HTMLButtonElement>,
@@ -129,6 +161,8 @@ export function TabsRenderer({
             return;
         }
 
+        suppressNextClickRef.current = false;
+
         tabDragRef.current = {
             pointerId: event.pointerId,
             sourcePanelId: panelId,
@@ -136,7 +170,16 @@ export function TabsRenderer({
             startY: event.clientY,
             isDragging: false,
             insertionIndex: null,
+            remainingMidpoints: null,
+            sourceIndex: null,
+            sourceWidth: null,
+            sourceTop: null,
+            sourceHeight: null,
+            pointerOffsetX: null,
+            pointerOffsetY: null,
         };
+
+        setHeaderSuppressed(true);
 
         event.currentTarget.setPointerCapture(
             event.pointerId,
@@ -145,7 +188,7 @@ export function TabsRenderer({
         pointerCaptureElementRef.current =
             event.currentTarget;
 
-    }, []);
+    }, [setHeaderSuppressed]);
 
     const handleTabPointerMove = useCallback((
         event: ReactPointerEvent<HTMLButtonElement>,
@@ -173,6 +216,50 @@ export function TabsRenderer({
             !drag.isDragging &&
             distance >= TAB_DRAG_THRESHOLD
         ) {
+            const remainingPanelIds = node.panelIds.filter(
+                panelId => panelId !== drag.sourcePanelId,
+            );
+
+            const midpoints: number[] = [];
+
+            for (const panelId of remainingPanelIds) {
+                const element = getTabHeaderElement(panelId);
+
+                if (!element) {
+                    return;
+                }
+
+                const rect = element.getBoundingClientRect();
+
+                midpoints.push(rect.left + rect.width / 2);
+            }
+
+            const sourceElement = getTabHeaderElement(
+                drag.sourcePanelId,
+            );
+
+            if (!sourceElement) {
+                return;
+            }
+
+            const sourceIndex = node.panelIds.indexOf(
+                drag.sourcePanelId,
+            );
+
+            if (sourceIndex === -1) {
+                return;
+            }
+
+            const sourceRect = sourceElement.getBoundingClientRect();
+
+            drag.remainingMidpoints = midpoints;
+            drag.sourceIndex = sourceIndex;
+            drag.sourceWidth = sourceRect.width;
+            drag.sourceTop = sourceRect.top;
+            drag.sourceHeight = sourceRect.height;
+            drag.pointerOffsetX = drag.startX - sourceRect.left;
+            drag.pointerOffsetY = drag.startY - sourceRect.top;
+
             drag.isDragging = true;
         }
 
@@ -180,26 +267,41 @@ export function TabsRenderer({
             return;
         }
 
-        const remainingPanelIds = node.panelIds.filter(
-            (panelId) => panelId !== drag.sourcePanelId,
-        );
-
-        const tabElements = remainingPanelIds.map(
-            (panelId) => getTabHeaderElement(panelId),
-        );
-
-        if (tabElements.some((element) => element === null)) {
+        if (!drag.remainingMidpoints) {
             drag.insertionIndex = null;
             return;
         }
 
-        const nextInsertionIndex = calculateTabInsertionIndex(
+        const nextInsertionIndex = calculateTabInsertionIndexFromMidpoints(
             event.clientX,
-            tabElements as HTMLElement[],
+            drag.remainingMidpoints,
         );
 
         drag.insertionIndex = nextInsertionIndex;
-        setInsertionIndex(nextInsertionIndex);
+
+        if (
+            drag.sourceIndex === null ||
+            drag.sourceWidth === null ||
+            drag.sourceTop === null ||
+            drag.sourceHeight === null ||
+            drag.pointerOffsetX === null ||
+            drag.pointerOffsetY === null
+        ) {
+            return;
+        }
+
+        setDragPreview({
+            sourcePanelId: drag.sourcePanelId,
+            sourceIndex: drag.sourceIndex,
+            sourceWidth: drag.sourceWidth,
+            sourceTop: drag.sourceTop,
+            sourceHeight: drag.sourceHeight,
+            insertionIndex: nextInsertionIndex,
+            pointerX: event.clientX,
+            pointerY: event.clientY,
+            pointerOffsetX: drag.pointerOffsetX,
+            pointerOffsetY: drag.pointerOffsetY,
+        });
 
     }, [finishTabDrag, node.panelIds]);
 
@@ -240,6 +342,7 @@ export function TabsRenderer({
 
             tabDragRef.current = null;
             pointerCaptureElementRef.current = null;
+            setHeaderSuppressed(false);
 
         };
 
@@ -251,6 +354,30 @@ export function TabsRenderer({
 
     const ActiveComponent = definition.component;
 
+    const tabShifts = new Map<PanelId, number>();
+
+    if (
+        dragPreview &&
+        dragPreview.insertionIndex !== null
+    ) {
+        const remainingPanelIds = node.panelIds.filter(
+            panelId => panelId !== dragPreview.sourcePanelId,
+        );
+
+        remainingPanelIds.forEach((panelId, index) => {
+
+            const shiftX = calculateTabShiftX(
+                index,
+                dragPreview.sourceIndex,
+                dragPreview.insertionIndex,
+                dragPreview.sourceWidth,
+            );
+
+            tabShifts.set(panelId, shiftX);
+
+        });
+    }
+
     return (
 
         <TabsSurface
@@ -258,16 +385,7 @@ export function TabsRenderer({
             isFocused={isFocused}
         >
             {/* FEJLÉC – TABOK */}
-            <div
-                className="
-                    flex
-                    h-10
-                    shrink-0
-                    border-b
-                    border-cyan-500/20
-                "
-            >
-
+            <TabsHeader>
                 {node.panelIds.map(
                     panelId => {
 
@@ -280,103 +398,92 @@ export function TabsRenderer({
                             <TabHeaderItem
                                 key={panelId}
                                 panelId={panelId}
+                                shiftX={tabShifts.get(panelId) ?? 0}
                             >
-
-                                <button
-                                    onPointerDown={(event) => handleTabPointerDown(event, panelId)}
-                                    onPointerMove={handleTabPointerMove}
-                                    onPointerUp={handleTabPointerUp}
-                                    onPointerCancel={handleTabPointerCancel}
-                                    onClick={() => {
-                                        if (suppressNextClickRef.current) {
-                                            suppressNextClickRef.current = false;
-                                            return;
-                                        }
-
-                                        activeTab(node.id, panelId);
-                                        focusPanel(panelId);
-                                    }}
+                                <div
                                     className={`
-                                        flex
-                                        items-center
-                                        gap-2
-                                        px-4
-                                        text-sm
+                                    flex
+                                    h-full
+                                    shrink-0
+                                    items-center
 
-                                        ${panelId ===
-                                            node.activePanelId
-                                            ? "bg-cyan-500/20"
+                                    ${dragPreview?.sourcePanelId === panelId
+                                            ? "opacity-0 pointer-events-none"
                                             : ""
                                         }
-                                        ${tabDragRef.current?.sourcePanelId === panelId &&
-                                            tabDragRef.current?.isDragging
-                                            ? "opacity-40 scale-95"
-                                            : ""
-                                        }
-                                    `}
+        `}
                                 >
+                                    {/* Fő tabgomb */}
+                                    <button
+                                        onPointerDown={(event) => handleTabPointerDown(event, panelId)}
+                                        onPointerMove={handleTabPointerMove}
+                                        onPointerUp={handleTabPointerUp}
+                                        onPointerCancel={handleTabPointerCancel}
+                                        onClick={() => {
+                                            if (suppressNextClickRef.current) {
+                                                suppressNextClickRef.current = false;
+                                                return;
+                                            }
 
-                                    <Icon
-                                        size={16}
-                                    />
+                                            activeTab(node.id, panelId);
+                                            focusPanel(panelId);
+                                        }}
+                                        className={`
+                                            flex
+                                            items-center
+                                            gap-2
+                                            px-4
+                                            text-sm
 
-                                    {
-                                        definition.title
-                                    }
+                                            ${panelId === node.activePanelId
+                                                ? "bg-cyan-500/20"
+                                                : ""
+                                            }
+            `}
+                                    >
+                                        <Icon size={16} />
+                                        {definition.title}
+                                    </button>
 
-                                </button>
+                                    {/* Undock */}
+                                    <button
+                                        onPointerDown={event => event.stopPropagation()}
+                                        onClick={() => undockPanel(panelId)}
+                                        className="
+                                            px-2
+                                            text-xs
+                                            opacity-60
+                                            hover:opacity-100
+                                        "
+                                        title="Undock"
+                                        aria-label="Undock panel"
+                                    >
+                                        ↗
+                                    </button>
 
-                                <button
-                                    onPointerDown={
-                                        event =>
-                                            event.stopPropagation()
-                                    }
-                                    onClick={() =>
-                                        undockPanel(
-                                            panelId,
-                                        )
-                                    }
-                                    className="
-                                        px-2
-                                        text-xs
-                                        opacity-60
-                                        hover:opacity-100
-                                    "
-                                    title="Undock"
-                                    aria-label="Undock panel"
-                                >
-                                    ↗
-                                </button>
-
-                                <button
-                                    onPointerDown={
-                                        event =>
-                                            event.stopPropagation()
-                                    }
-                                    onClick={() =>
-                                        closePanel(
-                                            panelId,
-                                        )
-                                    }
-                                    className="
-                                        px-2
-                                        text-xs
-                                        opacity-60
-                                        hover:opacity-100
-                                    "
-                                    title="Close"
-                                    aria-label="Close panel"
-                                >
-                                    ×
-                                </button>
-
+                                    {/* Close */}
+                                    <button
+                                        onPointerDown={event => event.stopPropagation()}
+                                        onClick={() => closePanel(panelId)}
+                                        className="
+                                            px-2
+                                            text-xs
+                                            opacity-60
+                                            hover:opacity-100
+                                        "
+                                        title="Close"
+                                        aria-label="Close panel"
+                                    >
+                                        ×
+                                    </button>
+                                </div>
                             </TabHeaderItem>
 
                         );
                     },
                 )}
 
-            </div >
+            </TabsHeader>
 
             {/* TAB ÁTRENDEZÉSI JELÖLŐ */}
             <TabReorderMarker
@@ -384,8 +491,23 @@ export function TabsRenderer({
                     panelId =>
                         panelId !== tabDragRef.current?.sourcePanelId,
                 )}
-                insertionIndex={insertionIndex}
+                insertionIndex={dragPreview?.insertionIndex ?? null}
             />
+
+            {dragPreview && (
+                <TabDragPreviewOverlay
+                    panelId={dragPreview.sourcePanelId}
+                    isActive={
+                        dragPreview.sourcePanelId === node.activePanelId
+                    }
+                    width={dragPreview.sourceWidth}
+                    height={dragPreview.sourceHeight}
+                    pointerX={dragPreview.pointerX}
+                    pointerY={dragPreview.pointerY}
+                    pointerOffsetX={dragPreview.pointerOffsetX}
+                    pointerOffsetY={dragPreview.pointerOffsetY}
+                />
+            )}
 
             {/* TARTALOM – AKTÍV PANEL */}
             <div

@@ -25,6 +25,7 @@ import {
     calculateTabInsertionIndex, findPanelContainerLocation,
     calculateFloatingWindowResize,
 } from "../engine";
+import { TabDragContext } from "./tab-drag-context";
 
 type Props = {
     node: FloatingWindowModel;
@@ -143,6 +144,8 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
 
     const viewportSizeRef = useRef(viewportSize);
 
+    const isHeaderSuppressedRef = useRef(false);
+
     const showDockPreview = useWorkspaceStore(
         (state) => state.showDockPreview,
     );
@@ -230,7 +233,20 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
         }
     }, []);
 
+    const handleTabDragChange = useCallback((isDragging: boolean) => {
+        isHeaderSuppressedRef.current = isDragging;
+
+        if (isDragging) {
+            cancelHeaderHideTimeout();
+            setIsHeaderVisible(false);
+        }
+    }, [cancelHeaderHideTimeout]);
+
     const showWindowHeader = useCallback(() => {
+        if (isHeaderSuppressedRef.current) {
+            return;
+        }
+
         cancelHeaderHideTimeout();
         setIsHeaderVisible(true);
     }, [cancelHeaderHideTimeout]);
@@ -1286,12 +1302,14 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
             onPointerLeave={handleWindowPointerLeave}
         >
 
-            <div className="h-full w-full p-2">
-                <LayoutRenderer
-                    node={node.root}
-                    canUndock={canUndock}
-                />
-            </div>
+            <TabDragContext.Provider value={handleTabDragChange}>
+                <div className="h-full w-full p-2">
+                    <LayoutRenderer
+                        node={node.root}
+                        canUndock={canUndock}
+                    />
+                </div>
+            </TabDragContext.Provider>
 
             {!node.isMaximized && RESIZE_HANDLES.map(({ direction, className }) => {
                 const isHighlighted =
