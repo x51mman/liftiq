@@ -21,10 +21,8 @@ import { PANEL_HEADER_HEIGHT } from "../constants";
 
 import { getPanelHeaderElement } from "./panel-header-dom-registry";
 import { getTabHeaderElement } from "./tab-header-dom-registry";
-import {
-    calculateTabInsertionIndex, findPanelContainerLocation,
-    calculateFloatingWindowResize,
-} from "../engine";
+import { findPanelContainerLocation, calculateFloatingWindowResize } from "../engine";
+import { calculateTabInsertionIndexFromMidpoints } from "../engine/layout/tabs";
 import { TabDragContext } from "./tab-drag-context";
 
 type Props = {
@@ -496,6 +494,8 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
         hideDockPreview();
     }, [hideDockPreview]);
 
+    const clearDockPreviewRef = useRef(clearDockPreview);
+
     /*
      * A függvény stabil referenciájú eseménykezelő.
      *
@@ -709,7 +709,10 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
             }
 
             if (!location) {
-                clearDockPreview();
+                if (lastPreviewRef.current !== null) {
+                    clearDockPreview();
+                }
+
                 return;
             }
 
@@ -758,11 +761,16 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                     ) {
                         isTabTarget = true;
 
-                        insertionIndex =
-                            calculateTabInsertionIndex(
-                                event.clientX,
-                                tabElements,
-                            );
+                        const midpoints = tabElements.map(element => {
+                            const rect = element.getBoundingClientRect();
+
+                            return rect.left + rect.width / 2;
+                        });
+
+                        insertionIndex = calculateTabInsertionIndexFromMidpoints(
+                            event.clientX,
+                            midpoints,
+                        );
                     }
                 }
             }
@@ -994,12 +1002,14 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
         handleResizePointerUpRef.current = handleResizePointerUp;
 
         cancelHeaderHideTimeoutRef.current = cancelHeaderHideTimeout;
+        clearDockPreviewRef.current = clearDockPreview;
     }, [
         handlePointerMove,
         handlePointerEnd,
         handleResizePointerMove,
         handleResizePointerUp,
         cancelHeaderHideTimeout,
+        clearDockPreview,
     ]);
 
     /*
@@ -1008,6 +1018,7 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
      * eltávolítjuk.
      */
     useEffect(() => {
+        const windowElement = windowRef.current;
         return () => {
             window.removeEventListener(
                 "pointermove",
@@ -1039,6 +1050,26 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                 handleResizePointerUp,
             );
 
+            // Fejléc húzásakor létrejött pointer capture felszabadítása.
+            const dragPointerId =
+                dragRef.current.pointerId ??
+                pendingDragRef.current?.pointerId ??
+                null;
+
+            if (dragPointerId !== null) {
+                releasePointerCapture(dragPointerId);
+            }
+
+            // Átméretezéskor létrejött pointer capture felszabadítása.
+            const resizePointerId = resizeRef.current.pointerId;
+
+            if (
+                resizePointerId !== null &&
+                windowElement?.hasPointerCapture(resizePointerId)
+            ) {
+                windowElement.releasePointerCapture(resizePointerId);
+            }
+
             if (rafRef.current !== null) {
                 cancelAnimationFrame(rafRef.current);
                 rafRef.current = null;
@@ -1048,10 +1079,11 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                 cancelAnimationFrame(resizeRafRef.current);
                 resizeRafRef.current = null;
             }
-
-            if (dockPreviewTimeoutRef.current !== null) {
-                clearTimeout(dockPreviewTimeoutRef.current);
-                dockPreviewTimeoutRef.current = null;
+            if (
+                dockPreviewTimeoutRef.current !== null ||
+                isPreviewVisibleRef.current
+            ) {
+                clearDockPreviewRef.current();
             }
             lastPreviewRef.current = null;
             resizeRef.current = INITIAL_RESIZE_STATE;
@@ -1062,7 +1094,7 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
             cancelHeaderHideTimeoutRef.current?.();
         };
     },
-        []
+        [releasePointerCapture]
     );
 
     const isResizeHandleHighlighted = (
@@ -1250,6 +1282,11 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
      */
     const handleWindowPointerMove = useCallback(
         (event: ReactPointerEvent<HTMLDivElement>) => {
+
+            if (isHeaderSuppressedRef.current) {
+                return;
+            }
+
             if (dragRef.current.isDragging) {
                 showWindowHeader();
                 return;

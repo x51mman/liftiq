@@ -10,10 +10,9 @@ type Props = {
     height: number;
 
     pointerX: number;
-    pointerY: number;
 
     pointerOffsetX: number;
-    pointerOffsetY: number;
+    sourceTop: number;
 };
 
 export function TabDragPreviewOverlay({
@@ -22,9 +21,8 @@ export function TabDragPreviewOverlay({
     width,
     height,
     pointerX,
-    pointerY,
     pointerOffsetX,
-    pointerOffsetY,
+    sourceTop,
 }: Props) {
 
     const definition = panelDefinitions[panelId];
@@ -55,7 +53,7 @@ export function TabDragPreviewOverlay({
         `}
             style={{
                 left: pointerX - pointerOffsetX,
-                top: pointerY - pointerOffsetY,
+                top: sourceTop,
                 width,
                 height,
             }}

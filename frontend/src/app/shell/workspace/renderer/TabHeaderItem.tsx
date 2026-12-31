@@ -11,12 +11,14 @@ type Props = {
     panelId: PanelId;
     children: React.ReactNode;
     shiftX?: number;
+    isShifting?: boolean;
 };
 
 export function TabHeaderItem({
     panelId,
     children,
     shiftX = 0,
+    isShifting = false,
 }: Props) {
 
     const ref =
@@ -48,17 +50,15 @@ export function TabHeaderItem({
             style={{
                 transform: `translateX(${shiftX}px)`,
             }}
-            className="
+            className={`
                 flex
                 shrink-0
                 items-center
                 whitespace-nowrap
-                transition-transform
-                duration-150
-                ease-out
-            "
+                ${isShifting ? "transition-transform duration-150 ease-out" : ""}
+            `}
         >
             {children}
-        </div>
+        </div >
     );
 }

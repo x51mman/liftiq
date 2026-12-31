@@ -16,4 +16,3 @@ export * from "./panel-header-dom-registry";
 export * from "./calculate-layout-min-size";
 export * from "./TabHeaderItem";
 export * from "./WorkspaceViewport";
-export * from "./TabReorderMarker";
