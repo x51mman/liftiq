@@ -44,6 +44,7 @@ export function TabsRenderer({
                 className="
                     flex-1
                     min-h-0
+                    overflow-auto
                 "
                 onPointerDown={() =>
                     focusPanel(node.activePanelId)

@@ -55,7 +55,7 @@ export const panelDefinitions:
 
         workspaceId: "elevators",
 
-        title: "Elevators",
+        title: "Elevators - long version",
 
         icon: LayersMinus,
 

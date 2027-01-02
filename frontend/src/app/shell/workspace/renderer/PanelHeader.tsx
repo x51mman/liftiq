@@ -81,17 +81,18 @@ export function PanelHeader({
             <div
                 className="
                 flex
-                shrink-0
+                min-w-0
+                flex-1
                 items-center
                 gap-2
             "
             >
-                <Icon size={16} />
+                <Icon size={16} className="shrink-0" />
 
                 <span
                     className="
-                    shrink-0
-                    whitespace-nowrap
+                    min-w-0
+                    truncate
                     text-sm
                 "
                 >

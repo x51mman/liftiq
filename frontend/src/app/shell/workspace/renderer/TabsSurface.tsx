@@ -51,8 +51,11 @@ export function TabsSurface({
         <div
             ref={ref}
             className={`
+                flex
                 h-full
                 w-full
+                flex-col
+                overflow-hidden
 
                 transition-[border,box-shadow,background-color]
                 duration-150

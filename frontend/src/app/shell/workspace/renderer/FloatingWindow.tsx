@@ -632,7 +632,7 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
 
                 showWindowHeader();
 
-                if (!isSimpleWindow) {
+                if (!isSimpleWindow && lastPreviewRef.current !== null) {
                     clearDockPreview();
                 }
 
@@ -981,7 +981,9 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
                 }
             }
 
-            clearDockPreview();
+            if (lastPreviewRef.current !== null) {
+                clearDockPreview();
+            }
         },
         [
             clearDockPreview,
@@ -1144,7 +1146,9 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
 
             activateFloatingWindow(nodeRef.current.id);
 
-            clearDockPreview();
+            if (lastPreviewRef.current !== null) {
+                clearDockPreview();
+            }
 
             const currentNode = nodeRef.current;
 
@@ -1215,7 +1219,7 @@ export const FloatingWindow = memo(function FloatingWindow({ node }: Props) {
 
             showWindowHeader();
 
-            if (!isSimpleWindow) {
+            if (!isSimpleWindow && lastPreviewRef.current !== null) {
                 clearDockPreview();
             }
 

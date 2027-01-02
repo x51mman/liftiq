@@ -16,6 +16,10 @@ type Props = {
     canUndock: boolean;
 };
 
+function assertNever(value: never): never {
+    throw new Error(`Unhandled layout node: ${JSON.stringify(value)}`);
+}
+
 export function LayoutRenderer({
     node,
     canUndock,
@@ -45,6 +49,6 @@ export function LayoutRenderer({
             );
 
         default:
-            return null;
+            return assertNever(node);
     }
 }
